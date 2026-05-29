@@ -1,0 +1,1766 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DDR5 内存工作原理 · 时序与电压详解(超频新人向)</title>
+<link rel="stylesheet" href="lib/reset.css">
+<link rel="stylesheet" href="lib/reveal.css">
+<style>
+:root{
+  --navy:#1b2a3a; --ink:#33414f; --muted:#55606b; --faint:#7c8794;
+  --blue:#2f80ed; --blue-d:#1b4f8a; --blue-bg:#e7f1fd;
+  --orange:#e07b39; --orange-d:#9a4a12; --orange-bg:#fdeee3;
+  --red:#d04545; --red-d:#9a1f1f; --red-bg:#fde3e3;
+  --gold:#caa23a; --gold-d:#7a5e10; --gold-bg:#fff6d6;
+  --green:#3a8c3a; --green-d:#2f6e2f; --green-bg:#eef7ee;
+  --line:#d7dee6; --paper:#ffffff; --paper2:#f6f8fb;
+  --mono:"Cascadia Code","Consolas","SFMono-Regular",monospace;
+}
+/* ---------- base ---------- */
+.reveal{
+  font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Segoe UI",sans-serif;
+  font-size:24px; color:var(--ink); -webkit-font-smoothing:antialiased;
+}
+.reveal .slides{ text-align:left; }
+.reveal .slides section{
+  padding:30px 44px 40px; height:100%; box-sizing:border-box;
+  top:0!important; /* with center:false keep top */
+}
+.reveal h1,.reveal h2,.reveal h3,.reveal h4{ color:var(--navy); font-weight:700; line-height:1.18; margin:0 0 .35em; letter-spacing:.2px; text-transform:none;}
+.reveal h2{ font-size:1.55em; }
+.reveal h3{ font-size:1.18em; }
+.reveal p{ line-height:1.45; margin:.3em 0; }
+.reveal ul,.reveal ol{ display:block; margin:.2em 0 .2em 1.1em; }
+.reveal li{ line-height:1.5; margin:.14em 0; }
+.reveal li::marker{ color:var(--blue); }
+.reveal strong{ color:var(--navy); }
+.reveal em{ color:var(--orange-d); font-style:normal; font-weight:600; }
+.reveal a{ color:var(--blue-d); }
+.reveal section img{ margin:0; }
+/* kicker label above titles */
+.kicker{ display:inline-block; font-size:.62em; font-weight:700; letter-spacing:1px;
+  color:#fff; background:var(--blue); padding:3px 12px; border-radius:20px; margin-bottom:.5em; }
+.kicker.v{ background:var(--orange); } .kicker.m{ background:var(--green); } .kicker.r{ background:var(--red); }
+.kicker.g{ background:var(--gold-d); }
+/* title underline accent */
+.reveal h2.u{ border-bottom:3px solid var(--blue); padding-bottom:.18em; display:inline-block; }
+/* ---------- cover ---------- */
+.cover{ display:flex; gap:40px; align-items:center; height:100%; }
+.cover .left{ flex:1.25; }
+.cover .right{ flex:1; text-align:center; }
+.cover h1{ font-size:2.55em; line-height:1.12; margin:0 0 .25em; color:var(--navy); }
+.cover .sub{ font-size:1.0em; color:var(--muted); line-height:1.5; }
+.cover .meta{ margin-top:1.1em; font-size:.8em; color:var(--faint); border-top:1px solid var(--line); padding-top:.8em; }
+.cover img{ max-height:560px; border-radius:10px; box-shadow:0 10px 30px rgba(20,40,70,.18); border:1px solid var(--line); }
+.cover .cap{ font-size:.66em; color:var(--faint); margin-top:.4em; }
+/* ---------- divider ---------- */
+.divider{ height:100%; display:flex; flex-direction:column; justify-content:center; }
+.divider .ch{ font-size:1.0em; font-weight:700; color:var(--blue); letter-spacing:3px; }
+.divider h1{ font-size:2.7em; color:var(--navy); margin:.1em 0 .25em; }
+.divider .d-sub{ font-size:1.0em; color:var(--muted); max-width:80%; }
+.divider .bar{ width:96px; height:8px; border-radius:6px; background:var(--blue); margin:.3em 0 .6em; }
+.divider.v .ch,.divider.v .bar{ color:var(--orange); background:var(--orange); }
+.divider.m .ch{ color:var(--green); } .divider.m .bar{ background:var(--green); }
+.divider.r .ch{ color:var(--red); } .divider.r .bar{ background:var(--red); }
+.divider.g .ch{ color:var(--gold-d); } .divider.g .bar{ background:var(--gold); }
+/* ---------- layout helpers ---------- */
+.two{ display:grid; grid-template-columns:1fr 1fr; gap:22px; align-items:start; }
+.three{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; align-items:start; }
+.cols-3-2{ display:grid; grid-template-columns:3fr 2fr; gap:24px; align-items:start; }
+.cols-2-3{ display:grid; grid-template-columns:2fr 3fr; gap:24px; align-items:start; }
+.center-v{ display:flex; flex-direction:column; justify-content:center; height:100%; }
+/* ---------- card ---------- */
+.card{ background:var(--paper2); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+.card h4{ margin:0 0 .35em; font-size:1.0em; display:flex; align-items:center; gap:8px; }
+.card.blue{ background:var(--blue-bg); border-color:#bcd9fb; } .card.blue h4{ color:var(--blue-d); }
+.card.orange{ background:var(--orange-bg); border-color:#f3cdaf; } .card.orange h4{ color:var(--orange-d); }
+.card.red{ background:var(--red-bg); border-color:#f3bcbc; } .card.red h4{ color:var(--red-d); }
+.card.gold{ background:var(--gold-bg); border-color:#ecd99a; } .card.gold h4{ color:var(--gold-d); }
+.card.green{ background:var(--green-bg); border-color:#c4e2c4; } .card.green h4{ color:var(--green-d); }
+.card p,.card li{ font-size:.86em; }
+.card .big{ font-size:1.5em; font-weight:800; color:var(--navy); }
+/* dot icon */
+.dot{ width:12px; height:12px; border-radius:50%; display:inline-block; }
+.dot.blue{background:var(--blue)} .dot.orange{background:var(--orange)} .dot.red{background:var(--red)}
+.dot.gold{background:var(--gold)} .dot.green{background:var(--green)}
+/* ---------- chips ---------- */
+.chip{ display:inline-block; font-size:.74em; font-weight:700; padding:2px 10px; border-radius:14px;
+  background:var(--blue-bg); color:var(--blue-d); border:1px solid #bcd9fb; white-space:nowrap; }
+.chip.orange{ background:var(--orange-bg); color:var(--orange-d); border-color:#f3cdaf; }
+.chip.red{ background:var(--red-bg); color:var(--red-d); border-color:#f3bcbc; }
+.chip.gold{ background:var(--gold-bg); color:var(--gold-d); border-color:#ecd99a; }
+.chip.green{ background:var(--green-bg); color:var(--green-d); border-color:#c4e2c4; }
+.chip.solid{ background:var(--blue); color:#fff; border-color:var(--blue); }
+.warn{ color:var(--red-d); font-weight:700; }
+.tag-eg{ display:inline-block; background:var(--navy); color:#fff; font-size:.66em; font-weight:700;
+  padding:2px 9px; border-radius:5px; letter-spacing:.3px; }
+/* ---------- formula ---------- */
+.formula{ font-family:var(--mono); background:#0f1b2a; color:#dbe7f5; border-radius:10px;
+  padding:14px 18px; font-size:.8em; line-height:1.6; border-left:5px solid var(--blue);
+  overflow:auto; white-space:pre; }
+.formula .c{ color:#7fd1a0; } .formula .k{ color:#ffd479; } .formula .v{ color:#8ec7ff; } .formula .x{ color:#ff9b9b; }
+.inline-f{ font-family:var(--mono); background:#eef2f7; color:var(--navy); padding:1px 7px; border-radius:5px; font-size:.92em; }
+/* ---------- table ---------- */
+.reveal table.tbl{ border-collapse:collapse; width:100%; font-size:.74em; margin:.2em 0; }
+.reveal table.tbl th{ background:var(--navy); color:#fff; font-weight:700; padding:7px 9px; text-align:left; border:1px solid #2b3b4d; }
+.reveal table.tbl td{ padding:6px 9px; border:1px solid var(--line); }
+.reveal table.tbl tbody tr:nth-child(odd){ background:var(--paper2); }
+.reveal table.tbl td.c,.reveal table.tbl th.c{ text-align:center; }
+.reveal table.tbl .hl{ color:var(--red-d); font-weight:700; }
+.reveal table.tbl .ok{ color:var(--green-d); font-weight:700; }
+/* small note */
+.note{ font-size:.72em; color:var(--muted); line-height:1.4; }
+.note.src{ color:var(--faint); font-style:italic; }
+.src-line{ position:absolute; bottom:12px; left:44px; right:120px; font-size:.6em; color:var(--faint); }
+/* kpi */
+.kpi{ text-align:center; } .kpi .n{ font-size:2.2em; font-weight:800; color:var(--blue-d); line-height:1; }
+.kpi .u{ font-size:.8em; color:var(--muted); } .kpi.r .n{ color:var(--red-d); } .kpi.g .n{ color:var(--green-d); }
+/* svg box */
+.svgbox{ width:100%; text-align:center; } .svgbox svg{ max-width:100%; height:auto; max-height:430px; }
+.svgbox.tall svg{ max-height:520px; }
+.cap{ font-size:.68em; color:var(--faint); text-align:center; margin-top:.3em; }
+/* lists tight */
+ul.tight li{ margin:.06em 0; } .small{ font-size:.84em; } .xs{ font-size:.74em; }
+/* pill row */
+.pills{ display:flex; flex-wrap:wrap; gap:8px; margin:.3em 0; }
+/* arrow flow */
+.flow{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.flow .step{ background:var(--blue-bg); border:1px solid #bcd9fb; color:var(--blue-d); font-weight:700;
+  padding:8px 14px; border-radius:10px; font-size:.9em; }
+.flow .arr{ color:var(--faint); font-size:1.1em; }
+/* ---------- reveal chrome ---------- */
+.reveal .progress{ color:var(--blue); height:5px; }
+.reveal .slide-number{ background:rgba(27,42,58,.78); font-size:14px; border-radius:6px 0 0 0; }
+.reveal .controls{ color:var(--blue); }
+.brand{ position:absolute; bottom:12px; right:120px; font-size:.6em; color:var(--faint); letter-spacing:.3px; }
+/* fragment current-emphasis */
+.reveal .slides section .fragment.hl-now.visible{ }
+/* print */
+@media print{ .reveal section{ page-break-after:always; } }
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+<!-- ===================== 封面 ===================== -->
+<section data-background-color="#ffffff">
+  <div class="cover">
+    <div class="left">
+      <h1>DDR5 内存工作原理<br>时序与电压详解</h1>
+      <div class="sub">
+        面向<strong>超频新人</strong>:从内存怎么工作,到看懂 ZenTimings 每个数字 ——<br>
+        <em>知道为什么调、往哪调、风险在哪</em>。
+      </div>
+      <div class="pills" style="margin-top:1em;">
+        <span class="chip solid">JESD79-5 规范</span>
+        <span class="chip orange">AMD EXPO</span>
+        <span class="chip green">实测 DDR5-6600 1:1</span>
+        <span class="chip">16Gb 单 Rank</span>
+      </div>
+      <div class="meta">
+        全程锚定一套真实配置 · Ryzen 9 9950X3D / ROG Crosshair X870E APEX / DDR5-6600 / 16Gb SR<br>
+        数据口径取自规范 JESD79-5 与实测 ZenTimings(下页起逐项展开)
+      </div>
+    </div>
+    <div class="right">
+      <img src="zentimings.jpg" alt="ZenTimings 实测截图">
+      <div class="cap">本机 ZenTimings 1.35 实测 —— 本 PPT 的"活教材"</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 导言 / 路线图 ===================== -->
+<section>
+  <span class="kicker">导言</span>
+  <h2 class="u">这份 PPT 帮你把"一屏数字"变成"一套理解"</h2>
+  <div class="cols-2-3" style="margin-top:.4em;">
+    <div>
+      <p>新人面对 ZenTimings/BIOS,常见三个困惑:</p>
+      <ul class="tight">
+        <li><strong>这些数字是什么?</strong> tCL、tRCD、tRFC…</li>
+        <li><strong>为什么能调?</strong> 调了影响什么?</li>
+        <li><strong>调到哪算危险?</strong> 电压、温度的红线在哪?</li>
+      </ul>
+      <p style="margin-top:.6em;">本 PPT 的思路:<em>先讲内存怎么工作</em>,再让<em>每个参数都"长"在原理上</em>,最后给<em>有方法、有红线的超频流程</em>。</p>
+      <p class="note" style="margin-top:.6em;">约定:时序/电压只覆盖 ZenTimings(BIOS 实际能调)的那些;"本例值"= 上页实测截图。 <span class="tag-eg">例</span> 标记代表本机配置。</p>
+    </div>
+    <div>
+      <div class="card blue">
+        <h4>🗺️ 学习路线图(7 章)</h4>
+        <ol class="tight small" style="margin-left:1.1em;">
+          <li><strong>内存是什么</strong> — 单元/阵列/层级(打地基)</li>
+          <li><strong>访问"三步舞"</strong> — 主时序从哪来 ★</li>
+          <li><strong>时钟 / 双倍速率 / ns vs 周期</strong> — 超频第一课</li>
+          <li><strong>逐组拆解时序</strong> — 主/刷新/子/控制器</li>
+          <li><strong>电压</strong> — 给谁供电、调它影响什么</li>
+          <li><strong>为什么能跑 / 风险在哪</strong> — ECC·温度·训练</li>
+          <li><strong>超频实践方法论</strong> — 流程·优先级·验证</li>
+        </ol>
+      </div>
+      <p class="note" style="margin-top:.5em;">💡 一句话主线会反复出现:<br><strong>真实延迟看 ns,不看周期数。</strong></p>
+    </div>
+  </div>
+</section>
+
+<!-- 背景 0:DDR5 vs DDR4 -->
+<section>
+  <span class="kicker">背景 · DDR5 vs DDR4</span>
+  <h2 class="u">先建立大局观:DDR5 比 DDR4 新在哪</h2>
+  <table class="tbl">
+    <thead><tr><th>维度</th><th>DDR4</th><th>DDR5</th><th>对性能/超频意味着</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Bank</strong></td><td>4 BG / 16 Bank</td><td><strong>8 BG / 32 Bank</strong></td><td>更多并行,少等待(_S/_L 时序由此而来)</td></tr>
+      <tr><td><strong>突发/预取</strong></td><td>BL8 / 8n</td><td><strong>BL16 / 16n</strong></td><td>一个突发正好搬 <strong>64 字节 = 1 条 cache line</strong></td></tr>
+      <tr><td><strong>通道</strong></td><td>1 × 64-bit</td><td><strong>2 × 32-bit 子通道</strong>(+ECC 位)</td><td>并发更高、调度更灵活</td></tr>
+      <tr><td><strong>片上 ECC</strong></td><td>无</td><td><strong>有</strong>(ODECC,颗粒内纠错)</td><td>提稳定;但 <em>≠ 平台 ECC</em>,会造成"假稳定"</td></tr>
+      <tr><td><strong>供电</strong></td><td>主板供电</td><td><strong>PMIC 上条</strong>(消费级 5V)</td><td>电压在条上调,信号更干净</td></tr>
+      <tr><td><strong>标称电压</strong></td><td>1.2V</td><td><strong>1.1V</strong></td><td>同条件约省 20% 功耗</td></tr>
+      <tr><td><strong>单颗密度</strong></td><td>≤ 16Gb</td><td>标准 <strong>≤ 64Gb</strong>(当前主力 16/24Gb)</td><td>单条容量可做更大</td></tr>
+      <tr><td><strong>起步速率</strong></td><td>~3200 MT/s</td><td><strong>4800 起</strong>(规范扩到 6400+)</td><td>起点就更高频</td></tr>
+    </tbody>
+  </table>
+  <p class="note" style="margin-top:.3em;">🔑 更多 Bank + 双子通道 + BL16 都为"<strong>更高并发/带宽</strong>"而生;片上 ECC 与 PMIC 上条则<strong>改变了超频的稳定判断与供电玩法</strong>(本 PPT 后面会细讲)。</p>
+  <div class="src-line">出处:Crucial DDR5 catalog(双子通道/1.1V/ODECC/PMIC)· JEDEC JESD79-5 发布稿 · Kingston / Micron 科普 · SK hynix(24Gb)</div>
+</section>
+
+<!-- 背景 1:本机平台 -->
+<section>
+  <span class="kicker">背景 · 平台</span>
+  <h2 class="u">本机:一套"为内存超频而生"的组合 <span class="tag-eg">例</span></h2>
+  <table class="tbl" style="margin-top:.3em;">
+    <thead><tr><th>部件</th><th>本机</th><th>对内存超频的意义</th></tr></thead>
+    <tbody>
+      <tr><td><strong>CPU</strong></td><td>Ryzen 9 9950X3D(Zen5)</td><td>内置内存控制器 <strong>IMC</strong> 体质决定 UCLK 上限;9000 系普遍能 1:1 跑到 ~6400</td></tr>
+      <tr><td><strong>主板</strong></td><td>ROG Crosshair X870E APEX</td><td>官方:用 <strong>2 个 DIMM 槽(而非 4 个)以"减少对 IMC 的干扰"</strong>来冲高频;规格 up to 8200+ MT/s(OC)</td></tr>
+      <tr><td><strong>内存</strong></td><td>Lexar ARES DDR5-6400 CL28<br>16GB · 单 Rank</td><td>极可能是 <strong>SK hynix A-die</strong> —— AM5 上 1:1 紧时序的"黄金颗粒"</td></tr>
+      <tr><td><strong>Profile</strong></td><td>EXPO(常兼带 XMP)</td><td>厂商预设的一键超频档;<strong>本 PPT 是在它之上"手动深调"</strong></td></tr>
+    </tbody>
+  </table>
+  <div class="two" style="margin-top:.5em;">
+    <div class="card green">
+      <h4>🏆 为什么这套容易出成绩</h4>
+      <p class="small"><strong>单 Rank + 2-DIMM 板 + A-die + 强 IMC</strong> = 信号最干净、最容易 <em>UCLK:MCLK 1:1</em> 跑高频并压紧时序。本机 6600 1:1 即由此而来。</p>
+    </div>
+    <div class="card orange">
+      <h4>🔬 颗粒决定上限</h4>
+      <p class="small">能否低于 JEDEC 下限稳住,主要看颗粒体质。建议用 <strong>Thaiphoon Burner</strong> 读 SPD 实锤 die(A-die/M-die),再决定调校激进度。</p>
+    </div>
+  </div>
+  <div class="src-line">出处:ASUS ROG 官方(Crosshair X870E APEX 产品/规格页、"2-DIMM 减少 IMC 干扰"原话) · AMD 官方 · KitGuru 实测(Lexar ARES 6400 = SK hynix A-die)</div>
+</section>
+
+<!-- 背景 1b:颗粒 die -->
+<section>
+  <span class="kicker">背景 · 颗粒(die)</span>
+  <h2 class="u">颗粒 die 决定超频上限:A-die vs M-die</h2>
+  <div class="three" style="margin-top:.3em;">
+    <div class="card blue">
+      <h4>SK hynix A-die <span class="chip" style="margin-left:4px">本机极可能</span></h4>
+      <p class="small">偏<strong>"中频紧时序"</strong>:6000–7200 拉紧时序的甜点首选,低延迟强、对 AM5 1:1 友好 —— 超频圈"黄金颗粒"。</p>
+    </div>
+    <div class="card green">
+      <h4>SK hynix M-die</h4>
+      <p class="small">偏<strong>"高频松时序"</strong>:8000+ 高频更轻松、发热更友好;适合冲极限频率而非极限低延迟。</p>
+    </div>
+    <div class="card">
+      <h4>Samsung / Micron</h4>
+      <p class="small">消费级极限超频<em>整体不及 hynix</em>(社区共识),更多见于 JEDEC/OEM 套条。</p>
+    </div>
+  </div>
+  <div class="two" style="margin-top:.5em;">
+    <div class="card gold">
+      <h4>🔧 动手:怎么查自己的颗粒</h4>
+      <p class="small">用 <strong>Thaiphoon Burner</strong> 读内存 SPD → 看部件号:SK hynix 16Gb 中 <span class="inline-f">H5CG48A…</span>=A-die、<span class="inline-f">…M…</span>=M-die。</p>
+    </div>
+    <div class="card">
+      <h4>📌 权威背书 / 注意</h4>
+      <p class="xs">SK hynix 是<strong>全球首发 DDR5、率先量产 24Gb</strong>(官方),颗粒在持续迭代。<br>⚠ "A/M-die"是<em>社区按 SPD 解码的约定</em>,非官方市场名;频率上限数字随平台/批次浮动,以本机实测为准。</p>
+    </div>
+  </div>
+  <div class="src-line">出处:SK hynix Newsroom(首发 DDR5 / 24Gb,官方)· overclock.net AMD Hynix DDR5 OC 指南 · HardForum(die 解码)· EE Times(厂商横评)— 体质类为社区经验</div>
+</section>
+
+<!-- 背景 2:EXPO / XMP -->
+<section>
+  <span class="kicker">背景 · 生态</span>
+  <h2 class="u">EXPO / XMP:一键超频 profile 是什么</h2>
+  <div class="cols-3-2">
+    <div>
+      <table class="tbl">
+        <thead><tr><th></th><th>AMD EXPO</th><th>Intel XMP 3.0</th></tr></thead>
+        <tbody>
+          <tr><td><strong>全称</strong></td><td>EXtended Profiles for Overclocking</td><td>Extreme Memory Profile</td></tr>
+          <tr><td><strong>平台</strong></td><td>AMD AM5(DDR5)</td><td>Intel(DDR5/DDR4)</td></tr>
+          <tr><td><strong>档位</strong></td><td>厂商预设 profile</td><td>5 档:3 厂商 + 2 用户可写</td></tr>
+          <tr><td><strong>存在哪</strong></td><td colspan="2" class="c">都写在内存条的 <strong>SPD 芯片</strong> 里,BIOS 一键启用</td></tr>
+        </tbody>
+      </table>
+      <p class="note" style="margin-top:.4em;">很多内存条<strong>同时带 EXPO + XMP 双 profile</strong>,跨平台通吃(如 Lexar ARES)。</p>
+    </div>
+    <div class="center-v">
+      <div class="card blue">
+        <h4>💡 关键认知</h4>
+        <p class="small">EXPO 把<em>高于 JEDEC 标准</em>的频率/时序/电压打包,让你<strong>一键到标称</strong>(如 6400 CL32)。</p>
+        <p class="small" style="margin-top:.4em;">但它是<strong>起点,不是终点</strong>:想再进一步(6600 1:1、CL28、压 tRFC/tREFI),就得<em>理解每个参数</em> —— 这正是本 PPT 的目的。</p>
+      </div>
+    </div>
+  </div>
+  <div class="src-line">出处:amd.com(EXPO 技术页) · intel.com(XMP 页) · JEDEC SPD(JESD400-5)</div>
+</section>
+
+<!-- ===================== 第一章 分隔 ===================== -->
+<section data-background-color="#f6f8fb">
+  <div class="divider">
+    <div class="ch">第一章</div>
+    <div class="bar"></div>
+    <h1>内存是什么</h1>
+    <div class="d-sub">从一颗小电容,到层层堆叠的存储金字塔 —— 这是理解<strong>主时序、刷新、电压</strong>的地基。</div>
+  </div>
+</section>
+
+<!-- 1.1 DRAM 单元 1T1C -->
+<section>
+  <span class="kicker">第一章 · 物理</span>
+  <h2 class="u">存储单元 = 1 个晶体管 + 1 个电容(1T1C)</h2>
+  <div class="cols-2-3">
+    <div class="svgbox">
+      <svg viewBox="0 0 380 250" font-family="inherit">
+        <rect x="0" y="0" width="380" height="250" fill="#ffffff"/>
+        <line x1="24" y1="70" x2="356" y2="70" stroke="#2f80ed" stroke-width="3"/>
+        <text x="28" y="58" font-size="13" fill="#1b4f8a" font-weight="bold">WL 字线(选行)</text>
+        <line x1="250" y1="18" x2="250" y2="130" stroke="#3a8c3a" stroke-width="3"/>
+        <text x="262" y="30" font-size="13" fill="#2f6e2f" font-weight="bold">BL 位线(读写数据)</text>
+        <rect x="231" y="54" width="38" height="32" rx="4" fill="#e7f1fd" stroke="#2f80ed" stroke-width="1.5"/>
+        <text x="250" y="105" text-anchor="middle" font-size="12.5" fill="#33414f">晶体管=开关</text>
+        <line x1="250" y1="130" x2="250" y2="150" stroke="#5b6b7d" stroke-width="2"/>
+        <line x1="222" y1="150" x2="278" y2="150" stroke="#9a4a12" stroke-width="4"/>
+        <line x1="222" y1="161" x2="278" y2="161" stroke="#9a4a12" stroke-width="4"/>
+        <text x="288" y="160" font-size="12.5" fill="#9a4a12" font-weight="bold">电容</text>
+        <text x="288" y="176" font-size="11" fill="#9a4a12">存电荷=1bit</text>
+        <line x1="250" y1="161" x2="250" y2="188" stroke="#5b6b7d" stroke-width="2"/>
+        <line x1="234" y1="188" x2="266" y2="188" stroke="#5b6b7d" stroke-width="2.5"/>
+        <line x1="240" y1="194" x2="260" y2="194" stroke="#5b6b7d" stroke-width="2"/>
+        <line x1="245" y1="200" x2="255" y2="200" stroke="#5b6b7d" stroke-width="1.5"/>
+        <path d="M150,155 q-40,0 -40,-40" fill="none" stroke="#d04545" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#la)"/>
+        <defs><marker id="la" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d04545"/></marker></defs>
+        <text x="60" y="150" font-size="12" fill="#9a1f1f" font-weight="bold">漏电→必须刷新</text>
+      </svg>
+    </div>
+    <div>
+      <ul class="tight">
+        <li><strong>1 bit</strong> = 电容里有没有电荷(充电≈1 / 放电≈0)。</li>
+        <li><strong>晶体管是开关</strong>,由<em>字线 WL</em> 控制通断;打开后电荷经<em>位线 BL</em> 读写。</li>
+        <li>电容会<span class="warn">漏电</span> → 必须周期性<em>刷新</em>重写电荷 → 这就是 <span class="chip gold">tRFC</span> <span class="chip gold">tREFI</span> 的来源。</li>
+        <li>电容极小、信号微弱 → 读出要 <em>Sense Amp 放大</em>、要时间 → 这就是内存"有延迟、比缓存慢"的根源。</li>
+      </ul>
+      <div class="card red" style="margin-top:.5em;">
+        <h4>🔑 一句话</h4>
+        <p>后面所有<strong>刷新时序</strong>与大半<strong>延迟</strong>,根子都在这颗"会漏电、信号弱"的小电容上。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 1.2 阵列 + sense amp -->
+<section>
+  <span class="kicker">第一章 · 物理</span>
+  <h2 class="u">把单元排成阵列:行 × 列 + 行缓冲(Sense Amp)</h2>
+  <div class="cols-2-3">
+    <div class="svgbox">
+      <svg viewBox="0 0 420 300" font-family="inherit">
+        <rect x="0" y="0" width="420" height="300" fill="#ffffff"/>
+        <text x="210" y="20" text-anchor="middle" font-size="12" fill="#55606b">列 Column / 位线 BL →</text>
+        <text x="14" y="150" font-size="12" fill="#55606b" transform="rotate(-90 14,150)">行 Row / 字线 WL →</text>
+        <g>
+          <!-- grid 4 rows x 6 cols -->
+          <g fill="#eef2f7" stroke="#cdd6df">
+            <rect x="60" y="34" width="48" height="34"/><rect x="112" y="34" width="48" height="34"/><rect x="164" y="34" width="48" height="34"/><rect x="216" y="34" width="48" height="34"/><rect x="268" y="34" width="48" height="34"/><rect x="320" y="34" width="48" height="34"/>
+            <rect x="60" y="106" width="48" height="34"/><rect x="112" y="106" width="48" height="34"/><rect x="164" y="106" width="48" height="34"/><rect x="216" y="106" width="48" height="34"/><rect x="268" y="106" width="48" height="34"/><rect x="320" y="106" width="48" height="34"/>
+            <rect x="60" y="142" width="48" height="34"/><rect x="112" y="142" width="48" height="34"/><rect x="164" y="142" width="48" height="34"/><rect x="216" y="142" width="48" height="34"/><rect x="268" y="142" width="48" height="34"/><rect x="320" y="142" width="48" height="34"/>
+          </g>
+          <!-- highlighted active row -->
+          <g fill="#e7f1fd" stroke="#2f80ed" stroke-width="1.6">
+            <rect x="60" y="70" width="48" height="34"/><rect x="112" y="70" width="48" height="34"/><rect x="164" y="70" width="48" height="34"/><rect x="216" y="70" width="48" height="34"/><rect x="268" y="70" width="48" height="34"/><rect x="320" y="70" width="48" height="34"/>
+          </g>
+          <text x="392" y="91" font-size="11.5" fill="#1b4f8a" font-weight="bold">选中行</text>
+        </g>
+        <!-- sense amp -->
+        <rect x="60" y="212" width="308" height="32" rx="4" fill="#fff6d6" stroke="#caa23a" stroke-width="1.5"/>
+        <text x="214" y="233" text-anchor="middle" font-size="13" fill="#7a5e10" font-weight="bold">Sense Amp / 行缓冲(Row Buffer)</text>
+        <g stroke="#2f80ed" stroke-width="2" marker-end="url(#aa)"><line x1="214" y1="104" x2="214" y2="210"/></g>
+        <defs><marker id="aa" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#2f80ed"/></marker></defs>
+        <text x="224" y="170" font-size="12.5" fill="#1b4f8a" font-weight="bold">ACTIVATE 开行</text>
+        <text x="60" y="270" font-size="11.5" fill="#55606b">读/写都在"已打开的行"上按列进行;换行要先 PRECHARGE 关行。</text>
+      </svg>
+    </div>
+    <div>
+      <ul class="tight">
+        <li>一个 <strong>Bank</strong> = 一大片二维阵列:<em>行(Row, 由字线选)</em> × <em>列(Column, 由位线传)</em>。</li>
+        <li><strong>开行 ACTIVATE</strong>:选中一整行,把它读进 <em>Sense Amp(行缓冲)</em>——之后的读写都在这"打开的行"里按列做。</li>
+        <li><strong>关行 PRECHARGE</strong>:把行缓冲内容写回、给位线充电复位,才能开下一行。</li>
+        <li>所以访问天然是 <span class="chip">开行→读写→关行</span> 三步 —— 主时序就长在这三步上(下一章)。</li>
+      </ul>
+      <div class="card blue" style="margin-top:.4em;">
+        <h4>📌 行缓冲 = 内存里的"暂存桌面"</h4>
+        <p class="small">同一行连着访问(命中)快;频繁换行(未命中)就要反复"关行+开行",慢得多。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 1.3 层级金字塔 -->
+<section>
+  <span class="kicker">第一章 · 层级</span>
+  <h2 class="u">从单元到内存条:存储金字塔</h2>
+  <div class="two">
+    <div>
+      <div class="svgbox">
+        <svg viewBox="0 0 460 360" font-family="inherit">
+          <rect x="0" y="0" width="460" height="360" fill="#ffffff"/>
+          <g font-size="13" text-anchor="middle">
+            <rect x="150" y="14" width="160" height="30" rx="6" fill="#fff6d6" stroke="#caa23a"/><text x="230" y="34" fill="#7a5e10">存储单元 Cell(1T1C)</text>
+            <rect x="130" y="54" width="200" height="30" rx="6" fill="#f7f9fb" stroke="#5b6b7d"/><text x="230" y="74" fill="#33414f">Bank(行×列阵列 + 行缓冲)</text>
+            <rect x="108" y="94" width="244" height="30" rx="6" fill="#e7f1fd" stroke="#2f80ed"/><text x="230" y="114" fill="#1b4f8a">Bank Group(BG,每组 4 Bank)</text>
+            <rect x="84" y="134" width="292" height="30" rx="6" fill="#e7f1fd" stroke="#2f80ed"/><text x="230" y="154" fill="#1b4f8a">DRAM die(16Gb = 8 BG × 4 = 32 Bank)</text>
+            <rect x="60" y="174" width="340" height="30" rx="6" fill="#eef2f7" stroke="#5b6b7d"/><text x="230" y="194" fill="#33414f">Rank(同时被一条命令选中的一组 die)</text>
+            <rect x="36" y="214" width="388" height="30" rx="6" fill="#eef7ee" stroke="#3a8c3a"/><text x="230" y="234" fill="#2f6e2f">DIMM 内存条(本例 16GB 单 Rank)</text>
+            <rect x="14" y="254" width="432" height="30" rx="6" fill="#fdeee3" stroke="#e07b39"/><text x="230" y="274" fill="#9a4a12">通道 / 2×32-bit 子通道(平台侧概念)</text>
+          </g>
+          <g stroke="#aab4bf" stroke-width="1.3" marker-end="url(#pa)">
+            <line x1="230" y1="44" x2="230" y2="53"/><line x1="230" y1="84" x2="230" y2="93"/><line x1="230" y1="124" x2="230" y2="133"/>
+            <line x1="230" y1="164" x2="230" y2="173"/><line x1="230" y1="204" x2="230" y2="213"/><line x1="230" y1="244" x2="230" y2="253"/>
+          </g>
+          <defs><marker id="pa" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#aab4bf"/></marker></defs>
+          <text x="230" y="304" text-anchor="middle" font-size="11.5" fill="#9a4a12">↑ 越往下越"系统级":子通道划分由 CPU/平台(AM5)决定</text>
+        </svg>
+      </div>
+    </div>
+    <div class="center-v">
+      <ul class="tight">
+        <li><strong>Bank</strong> 是能独立"开行/关行"的最小并行单位 —— 多个 Bank 可同时各开一行,互不打扰。</li>
+        <li><strong>Bank Group(BG)</strong> 是 DDR5/DDR4 的关键设计:<em>跨 BG 访问可并行交错(快)</em>,<em>同 BG 复用资源(慢)</em>。</li>
+        <li>这直接导出后面的 <span class="chip">_S(跨BG,快)</span> 与 <span class="chip">_L(同BG,慢)</span> 两套时序。</li>
+        <li><strong>Rank</strong> = 一条命令同时点亮的一组 die;本例<em>单 Rank</em>,信号最干净、最好超。</li>
+      </ul>
+      <div class="card orange" style="margin-top:.5em;">
+        <h4>⚠️ 术语澄清(对齐规范)</h4>
+        <p class="small"><strong>"2×32-bit 子通道"是 DDR5 系统/平台(AM5)的概念</strong>,JESD79-5 对 DRAM 颗粒本身定义的是 Bank/Bank Group 架构。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 1.4 本例颗粒 + 结构总图(diagram2) -->
+<section>
+  <span class="kicker">第一章 · 总图</span>
+  <h2 class="u">本例颗粒 16Gb = 32 Bank —— 这张"结构总图"后面各章会反复回看</h2>
+  <div class="svgbox tall">
+    <svg viewBox="0 0 960 660" font-family="inherit">
+      <rect x="0" y="0" width="960" height="660" fill="#ffffff"/>
+      <rect x="20" y="14" width="276" height="240" rx="8" fill="#fbfcfd" stroke="#5b6b7d" stroke-width="1.5"/>
+      <text x="158" y="36" text-anchor="middle" font-size="13" font-weight="bold" fill="#33414f">存储层级</text>
+      <g font-size="12.5" text-anchor="middle">
+        <rect x="40" y="46" width="236" height="28" rx="5" fill="#eef7ee" stroke="#3a8c3a"/><text x="158" y="65" fill="#2f6e2f">DDR5 DIMM(16GB,单 Rank)</text>
+        <rect x="56" y="84" width="204" height="28" rx="5" fill="#fdeee3" stroke="#e07b39"/><text x="158" y="103" fill="#9a4a12">2 × 32-bit 子通道(平台侧)</text>
+        <rect x="72" y="122" width="172" height="28" rx="5" fill="#eef2f7" stroke="#5b6b7d"/><text x="158" y="141" fill="#33414f">DRAM die(16Gb)</text>
+        <rect x="88" y="160" width="140" height="28" rx="5" fill="#e7f1fd" stroke="#2f80ed"/><text x="158" y="179" fill="#1b4f8a">8 Bank Group</text>
+        <rect x="104" y="198" width="108" height="28" rx="5" fill="#e7f1fd" stroke="#2f80ed"/><text x="158" y="217" fill="#1b4f8a">每组 4 Bank</text>
+      </g>
+      <rect x="312" y="14" width="300" height="240" rx="8" fill="#fbfcfd" stroke="#5b6b7d" stroke-width="1.5"/>
+      <text x="462" y="36" text-anchor="middle" font-size="13" font-weight="bold" fill="#33414f">1 die = 8 BG × 4 Bank = 32 Bank</text>
+      <g font-size="11">
+        <rect x="328" y="50" width="62" height="50" rx="4" fill="#e7f1fd" stroke="#2f80ed" stroke-width="1.5"/><text x="359" y="62" text-anchor="middle" font-weight="bold" fill="#1b4f8a">BG0</text>
+        <rect x="396" y="50" width="62" height="50" rx="4" fill="#eef2f7" stroke="#5b6b7d"/><text x="427" y="62" text-anchor="middle" fill="#33414f">BG1</text>
+        <rect x="464" y="50" width="62" height="50" rx="4" fill="#eef2f7" stroke="#5b6b7d"/><text x="495" y="62" text-anchor="middle" fill="#33414f">BG2</text>
+        <rect x="532" y="50" width="62" height="50" rx="4" fill="#fde3e3" stroke="#d04545" stroke-width="1.5"/><text x="563" y="62" text-anchor="middle" font-weight="bold" fill="#9a1f1f">BG3</text>
+        <rect x="328" y="108" width="62" height="50" rx="4" fill="#eef2f7" stroke="#5b6b7d"/><text x="359" y="120" text-anchor="middle" fill="#33414f">BG4</text>
+        <rect x="396" y="108" width="62" height="50" rx="4" fill="#eef2f7" stroke="#5b6b7d"/><text x="427" y="120" text-anchor="middle" fill="#33414f">BG5</text>
+        <rect x="464" y="108" width="62" height="50" rx="4" fill="#eef2f7" stroke="#5b6b7d"/><text x="495" y="120" text-anchor="middle" fill="#33414f">BG6</text>
+        <rect x="532" y="108" width="62" height="50" rx="4" fill="#eef2f7" stroke="#5b6b7d"/><text x="563" y="120" text-anchor="middle" fill="#33414f">BG7</text>
+        <g stroke="#2f80ed" stroke-width="2"><line x1="336" y1="76" x2="336" y2="94"/><line x1="350" y1="76" x2="350" y2="94"/><line x1="364" y1="76" x2="364" y2="94"/><line x1="378" y1="76" x2="378" y2="94"/></g>
+        <text x="382" y="80" font-size="10" fill="#1b4f8a">4 Bank</text>
+      </g>
+      <text x="328" y="184" font-size="11.5" fill="#9a1f1f" font-weight="bold">同 BG(BG0→BG0):走 _L(慢)</text>
+      <text x="328" y="202" font-size="11" fill="#55606b">tRRD_L / tCCD_L / tWTR_L</text>
+      <text x="328" y="226" font-size="11.5" fill="#1b4f8a" font-weight="bold">跨 BG(BG0→BG3):走 _S(快)</text>
+      <text x="328" y="244" font-size="11" fill="#55606b">← BGS 打散访问以提带宽</text>
+      <rect x="628" y="14" width="312" height="240" rx="8" fill="#fbfcfd" stroke="#5b6b7d" stroke-width="1.5"/>
+      <text x="784" y="36" text-anchor="middle" font-size="13" font-weight="bold" fill="#33414f">1 个 Bank 放大</text>
+      <rect x="648" y="48" width="180" height="96" rx="4" fill="#f7f9fb" stroke="#5b6b7d"/>
+      <g stroke="#cdd6df" stroke-width="1"><line x1="648" y1="72" x2="828" y2="72"/><line x1="648" y1="96" x2="828" y2="96"/><line x1="648" y1="120" x2="828" y2="120"/><line x1="693" y1="48" x2="693" y2="144"/><line x1="738" y1="48" x2="738" y2="144"/><line x1="783" y1="48" x2="783" y2="144"/></g>
+      <text x="738" y="100" text-anchor="middle" font-size="11.5" fill="#55606b">存储阵列(行 × 列)</text>
+      <rect x="648" y="150" width="180" height="22" rx="4" fill="#fff6d6" stroke="#caa23a"/><text x="738" y="165" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#7a5e10">Sense Amp / 行缓冲</text>
+      <g font-size="11.5" fill="#33414f">
+        <text x="648" y="194">① ACTIVATE 开行 →(tRCD)→ 可访问列</text>
+        <text x="648" y="213">② READ→(CL)/WRITE→(CWL) 出数据</text>
+        <text x="648" y="232">③ 行须保持 ≥ tRAS;④ PRECHARGE→(tRP)→再开</text>
+      </g>
+      <rect x="20" y="266" width="920" height="184" rx="8" fill="#fbfcfd" stroke="#5b6b7d" stroke-width="1.5"/>
+      <text x="40" y="288" font-size="13" font-weight="bold" fill="#33414f">命令时间线(同一 Bank)—— 第二章详解</text>
+      <line x1="60" y1="368" x2="900" y2="368" stroke="#bbb" stroke-width="1.5"/>
+      <g font-size="12" text-anchor="middle">
+        <rect x="60" y="354" width="54" height="28" rx="4" fill="#e7f1fd" stroke="#2f80ed"/><text x="87" y="373" fill="#1b4f8a" font-weight="bold">ACT</text>
+        <rect x="250" y="354" width="54" height="28" rx="4" fill="#e7f1fd" stroke="#2f80ed"/><text x="277" y="373" fill="#1b4f8a" font-weight="bold">READ</text>
+        <rect x="372" y="354" width="120" height="28" rx="4" fill="#eef7ee" stroke="#3a8c3a"/><text x="432" y="373" fill="#2f6e2f" font-weight="bold">数据 BL16(8 时钟)</text>
+        <rect x="600" y="354" width="54" height="28" rx="4" fill="#fde3e3" stroke="#d04545"/><text x="627" y="373" fill="#9a1f1f" font-weight="bold">PRE</text>
+        <rect x="790" y="354" width="54" height="28" rx="4" fill="#e7f1fd" stroke="#2f80ed"/><text x="817" y="373" fill="#1b4f8a" font-weight="bold">ACT</text>
+      </g>
+      <g stroke="#2f80ed" stroke-width="1.5" marker-start="url(#t2)" marker-end="url(#t2)"><line x1="87" y1="338" x2="277" y2="338"/><line x1="277" y1="322" x2="432" y2="322"/></g>
+      <defs><marker id="t2" markerWidth="9" markerHeight="9" refX="4" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#2f80ed"/></marker><marker id="t3" markerWidth="9" markerHeight="9" refX="4" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#9a4a12"/></marker></defs>
+      <text x="182" y="332" text-anchor="middle" font-size="12" font-weight="bold" fill="#1b4f8a">tRCD</text>
+      <text x="354" y="316" text-anchor="middle" font-size="12" font-weight="bold" fill="#1b4f8a">CL</text>
+      <g stroke="#9a4a12" stroke-width="1.5" marker-start="url(#t3)" marker-end="url(#t3)"><line x1="87" y1="396" x2="627" y2="396"/><line x1="627" y1="396" x2="817" y2="396"/><line x1="87" y1="420" x2="817" y2="420"/></g>
+      <text x="357" y="391" text-anchor="middle" font-size="12" font-weight="bold" fill="#9a4a12">tRAS(行保持)</text>
+      <text x="722" y="391" text-anchor="middle" font-size="12" font-weight="bold" fill="#9a4a12">tRP(预充电)</text>
+      <text x="452" y="415" text-anchor="middle" font-size="12" font-weight="bold" fill="#9a4a12">tRC = tRAS + tRP(同 Bank 行周期)</text>
+      <rect x="20" y="462" width="296" height="92" rx="8" fill="#fde3e3" stroke="#d04545" stroke-width="1.3"/>
+      <text x="34" y="483" font-size="12.5" font-weight="bold" fill="#9a1f1f">片上 ECC(强制 · SEC)</text>
+      <text x="34" y="503" font-size="11.5" fill="#7a2222">128 数据位 + 8 校验位;读时自动纠单比特错</text>
+      <text x="34" y="522" font-size="11.5" font-weight="bold" fill="#9a1f1f">→ 激进时序可能"假稳定"(第六章)</text>
+      <text x="34" y="541" font-size="11" fill="#7a2222">用 ECS 错误计数(MR14/16-22)验证</text>
+      <rect x="332" y="462" width="296" height="92" rx="8" fill="#e7f1fd" stroke="#2f80ed" stroke-width="1.3"/>
+      <text x="346" y="483" font-size="12.5" font-weight="bold" fill="#1b4f8a">16n 预取 → BL16</text>
+      <text x="346" y="503" font-size="11.5" fill="#1b4f8a">核心 1 次 8 时钟宽传输 ↔ I/O 16 次半时钟</text>
+      <text x="346" y="522" font-size="11.5" font-weight="bold" fill="#1b4f8a">→ 一个突发占总线 8 时钟</text>
+      <text x="346" y="541" font-size="11" fill="#1b4f8a">这就是 tCCD_S = 8nCK 的由来(第四章)</text>
+      <rect x="644" y="462" width="296" height="92" rx="8" fill="#fff6d6" stroke="#caa23a" stroke-width="1.3"/>
+      <text x="658" y="483" font-size="12.5" font-weight="bold" fill="#7a5e10">刷新 × 温度</text>
+      <text x="658" y="503" font-size="11.5" fill="#6a5310">恢复时间=tRFC;平均间隔=tREFI;MR4 测温</text>
+      <text x="658" y="522" font-size="11.5" font-weight="bold" fill="#9a4a12">&gt;85°C 标准要求 tREFI/2(刷新加倍)</text>
+      <text x="658" y="541" font-size="11" fill="#6a5310">本例 tREFI 拉满 → 高温有丢数据风险(第六章)</text>
+    </svg>
+  </div>
+  <div class="brand">DDR5 原理与超频 · 结构总图(源自工程 diagram2)</div>
+</section>
+
+<!-- ===================== 第二章 分隔 ===================== -->
+<section data-background-color="#f6f8fb">
+  <div class="divider">
+    <div class="ch">第二章 ★ 核心</div>
+    <div class="bar"></div>
+    <h1>访问的"三步舞"</h1>
+    <div class="d-sub">开行 → 读写 → 关行。<strong>主时序就是在度量这三步之间要等多久</strong> —— 看懂这一章,半数参数就通了。</div>
+  </div>
+</section>
+
+<!-- 2.1 三步舞 -->
+<section>
+  <span class="kicker">第二章 · 协议</span>
+  <h2 class="u">访问任何数据,都要跳这支"三步舞"</h2>
+  <div class="three" style="margin-top:.3em;">
+    <div class="card blue">
+      <h4><span class="dot blue"></span>① ACTIVATE 开行</h4>
+      <p class="small">选中目标<strong>行</strong>,把它整行搬进<em>行缓冲(Sense Amp)</em>。</p>
+      <p class="small">开行后要等一会才能读列 →</p>
+      <p><span class="chip">引入 tRCD</span></p>
+    </div>
+    <div class="card green">
+      <h4><span class="dot green"></span>② READ / WRITE 列访问</h4>
+      <p class="small">在"打开的行"里按<strong>列</strong>收发数据(一次一个突发 BL16)。</p>
+      <p class="small">读命令到首个数据要等 →</p>
+      <p><span class="chip green">读=CL</span> <span class="chip green">写=CWL</span></p>
+    </div>
+    <div class="card red">
+      <h4><span class="dot red"></span>③ PRECHARGE 关行</h4>
+      <p class="small">行缓冲写回、位线充电复位,才能开<strong>下一行</strong>。</p>
+      <p class="small">关行到可再开要等 →</p>
+      <p><span class="chip red">引入 tRP</span></p>
+    </div>
+  </div>
+  <div class="two" style="margin-top:.5em; align-items:center;">
+    <div class="flow">
+      <span class="step" style="background:var(--blue-bg);border-color:#bcd9fb;color:var(--blue-d)">行须开够久 tRAS</span>
+      <span class="arr">＋</span>
+      <span class="step" style="background:var(--red-bg);border-color:#f3bcbc;color:var(--red-d)">关行 tRP</span>
+      <span class="arr">＝</span>
+      <span class="step" style="background:var(--orange-bg);border-color:#f3cdaf;color:var(--orange-d)">一整轮行周期 tRC</span>
+    </div>
+    <div class="card">
+      <h4>🔑 本章主旨</h4>
+      <p class="small">几乎所有<strong>主时序</strong>,都是在规定"这三步之间最少要等多少个时钟"。<br>等得越短越快,但<span class="warn">太短颗粒就来不及、会出错</span> —— 这就是超频的拉锯。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2.2 时间线 + 本例值 -->
+<section>
+  <span class="kicker">第二章 · 落点</span>
+  <h2 class="u">把五个主时序"贴"到时间线上 <span class="tag-eg">例 DDR5-6600</span></h2>
+  <div class="svgbox">
+    <svg viewBox="0 0 920 250" font-family="inherit">
+      <rect x="0" y="0" width="920" height="250" fill="#ffffff"/>
+      <defs>
+        <marker id="tb" markerWidth="9" markerHeight="9" refX="4" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#2f80ed"/></marker>
+        <marker id="to" markerWidth="9" markerHeight="9" refX="4" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#9a4a12"/></marker>
+      </defs>
+      <line x1="50" y1="150" x2="890" y2="150" stroke="#bbb" stroke-width="1.5"/>
+      <!-- command boxes -->
+      <g font-size="12.5" text-anchor="middle">
+        <rect x="52" y="135" width="56" height="30" rx="4" fill="#e7f1fd" stroke="#2f80ed"/><text x="80" y="155" fill="#1b4f8a" font-weight="bold">ACT</text>
+        <rect x="272" y="135" width="56" height="30" rx="4" fill="#e7f1fd" stroke="#2f80ed"/><text x="300" y="155" fill="#1b4f8a" font-weight="bold">READ</text>
+        <rect x="360" y="135" width="150" height="30" rx="4" fill="#eef7ee" stroke="#3a8c3a"/><text x="435" y="155" fill="#2f6e2f" font-weight="bold">数据突发 BL16</text>
+        <rect x="612" y="135" width="56" height="30" rx="4" fill="#fde3e3" stroke="#d04545"/><text x="640" y="155" fill="#9a1f1f" font-weight="bold">PRE</text>
+        <rect x="812" y="135" width="56" height="30" rx="4" fill="#e7f1fd" stroke="#2f80ed"/><text x="840" y="155" fill="#1b4f8a" font-weight="bold">ACT</text>
+      </g>
+      <!-- top dims -->
+      <g stroke="#2f80ed" stroke-width="1.6" marker-start="url(#tb)" marker-end="url(#tb)">
+        <line x1="80" y1="112" x2="300" y2="112"/>
+        <line x1="300" y1="86" x2="360" y2="86"/>
+      </g>
+      <text x="190" y="106" text-anchor="middle" font-size="13" font-weight="bold" fill="#1b4f8a">tRCD = 38 (11.52 ns)</text>
+      <text x="330" y="80" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1b4f8a">CL = 28 (8.48 ns)</text>
+      <!-- bottom dims -->
+      <g stroke="#9a4a12" stroke-width="1.6" marker-start="url(#to)" marker-end="url(#to)">
+        <line x1="80" y1="188" x2="640" y2="188"/>
+        <line x1="640" y1="188" x2="840" y2="188"/>
+        <line x1="80" y1="220" x2="840" y2="220"/>
+      </g>
+      <text x="360" y="183" text-anchor="middle" font-size="13" font-weight="bold" fill="#9a4a12">tRAS = 56 (16.97 ns) 行保持</text>
+      <text x="740" y="183" text-anchor="middle" font-size="13" font-weight="bold" fill="#9a4a12">tRP = 38 (11.52 ns)</text>
+      <text x="460" y="215" text-anchor="middle" font-size="13" font-weight="bold" fill="#9a4a12">tRC = tRAS + tRP = 92 (27.88 ns) 同 Bank 一整轮</text>
+      <text x="50" y="30" font-size="12.5" fill="#55606b">读路径(上):开行要等 tRCD,读命令后要等 CL 才出数据</text>
+      <text x="50" y="244" font-size="12" fill="#9a4a12">行周期(下):行开了至少撑 tRAS,关行 tRP,合起来 tRC</text>
+    </svg>
+  </div>
+  <table class="tbl" style="margin-top:.2em;">
+    <thead><tr><th>主时序</th><th>它在量什么</th><th class="c">本例(周期)</th><th class="c">本例 ns</th><th>地位</th></tr></thead>
+    <tbody>
+      <tr><td><strong>tCL (CL)</strong></td><td>读命令 → 首个数据</td><td class="c">28</td><td class="c">8.48</td><td>延迟三巨头之一</td></tr>
+      <tr><td><strong>tRCD</strong></td><td>开行 ACT → 可读/写该行</td><td class="c">38</td><td class="c">11.52</td><td>延迟三巨头 · AM5 常是墙</td></tr>
+      <tr><td><strong>tRP</strong></td><td>关行 PRE → 可再开行</td><td class="c">38</td><td class="c">11.52</td><td>延迟三巨头之一</td></tr>
+      <tr><td>tRAS</td><td>开行 → 最早可关行(行保持)</td><td class="c">56</td><td class="c">16.97</td><td>≈ tRCD+tRTP</td></tr>
+      <tr><td>tRC</td><td>同 Bank 两次开行的最短周期</td><td class="c">92</td><td class="c">27.88</td><td>= tRAS+tRP(跟随)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 2.3 行缓冲命中/未命中 -->
+<section>
+  <span class="kicker">第二章 · 关键直觉</span>
+  <h2 class="u">为什么这些延迟决定体验:行缓冲命中 vs 未命中</h2>
+  <div class="two">
+    <div class="card green">
+      <h4>✅ 命中(Row Hit):要的数据在"已打开的行"里</h4>
+      <div class="flow" style="margin:.4em 0;">
+        <span class="step" style="background:var(--green-bg);border-color:#c4e2c4;color:var(--green-d)">READ</span>
+        <span class="arr">→</span>
+        <span class="step" style="background:var(--green-bg);border-color:#c4e2c4;color:var(--green-d)">等 CL</span>
+        <span class="arr">→</span>
+        <span class="step" style="background:var(--green-bg);border-color:#c4e2c4;color:var(--green-d)">出数据</span>
+      </div>
+      <p class="small">只花一个 <strong>CL</strong> ≈ <span class="chip green">8.48 ns</span>,非常快。</p>
+    </div>
+    <div class="card red">
+      <h4>❌ 未命中(Row Miss):要先换行</h4>
+      <div class="flow" style="margin:.4em 0;">
+        <span class="step" style="background:var(--red-bg);border-color:#f3bcbc;color:var(--red-d)">PRE 关行</span>
+        <span class="arr">→</span>
+        <span class="step" style="background:var(--red-bg);border-color:#f3bcbc;color:var(--red-d)">ACT 开新行</span>
+        <span class="arr">→</span>
+        <span class="step" style="background:var(--red-bg);border-color:#f3bcbc;color:var(--red-d)">READ</span>
+      </div>
+      <p class="small">要等 <strong>tRP + tRCD + CL</strong> ≈ <span class="chip red">11.52+11.52+8.48 ≈ 31.5 ns</span>,慢约 3~4 倍。</p>
+    </div>
+  </div>
+  <div class="card blue" style="margin-top:.6em;">
+    <h4>🔑 由此看懂三件事</h4>
+    <ul class="tight small" style="margin-bottom:0;">
+      <li><strong>tCL / tRCD / tRP 为什么是"延迟三巨头"</strong>:命中靠 CL,换行靠 tRP+tRCD —— 你访问内存的真实快慢,几乎都被这三个数决定。</li>
+      <li><strong>多 Bank 并行的意义</strong>:不同 Bank 各开一行,可以"边换边用",把换行成本藏起来。</li>
+      <li><strong>BGS / 交错访问</strong>(第四章)就是尽量让连续访问落到不同 Bank/BG,少撞"未命中"。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ===================== 第三章 分隔 ===================== -->
+<section data-background-color="#f6f8fb">
+  <div class="divider">
+    <div class="ch">第三章</div>
+    <div class="bar"></div>
+    <h1>时钟、双倍速率、ns vs 周期</h1>
+    <div class="d-sub">超频的"第一课":先搞懂频率怎么算、<strong>为什么 ZenTimings 的数字几乎都是"周期数"</strong>、以及"真实延迟看 ns"。</div>
+  </div>
+</section>
+
+<!-- 3.1 DDR 双倍速率 -->
+<section>
+  <span class="kicker">第三章 · 频率</span>
+  <h2 class="u">DDR = 双倍数据率:一个时钟传两次</h2>
+  <div class="cols-3-2">
+    <div class="svgbox">
+      <svg viewBox="0 0 460 190" font-family="inherit">
+        <rect x="0" y="0" width="460" height="190" fill="#ffffff"/>
+        <text x="20" y="28" font-size="13" fill="#1b4f8a" font-weight="bold">MCLK 时钟(方波)</text>
+        <path d="M40,95 H60 V45 H100 V95 H140 V45 H180 V95 H220 V45 H260 V95 H300 V45 H340 V95 H380"
+              fill="none" stroke="#2f80ed" stroke-width="2.5"/>
+        <line x1="40" y1="135" x2="400" y2="135" stroke="#cdd6df" stroke-width="1.2"/>
+        <g fill="#3a8c3a">
+          <circle cx="60" cy="135" r="5"/><circle cx="100" cy="135" r="5"/><circle cx="140" cy="135" r="5"/><circle cx="180" cy="135" r="5"/>
+          <circle cx="220" cy="135" r="5"/><circle cx="260" cy="135" r="5"/><circle cx="300" cy="135" r="5"/><circle cx="340" cy="135" r="5"/>
+        </g>
+        <g stroke="#3a8c3a" stroke-width="1" stroke-dasharray="3 3">
+          <line x1="60" y1="100" x2="60" y2="130"/><line x1="100" y1="100" x2="100" y2="130"/>
+          <line x1="340" y1="100" x2="340" y2="130"/>
+        </g>
+        <text x="20" y="155" font-size="12" fill="#2f6e2f" font-weight="bold">数据:每个上升沿 + 下降沿各传一次(绿点)</text>
+        <text x="48" y="178" font-size="11.5" fill="#55606b">4 个时钟 → 8 次数据传输</text>
+      </svg>
+    </div>
+    <div class="center-v">
+      <div class="formula"><span class="k">数据速率(MT/s)</span> = 2 × <span class="v">MCLK(MHz)</span>
+<span class="c"># 本例</span>  6600 MT/s = 2 × 3300 MHz</div>
+      <ul class="tight small" style="margin-top:.5em;">
+        <li><strong>双沿传输</strong>:时钟上升沿、下降沿各传一次 → 每时钟 2 次。</li>
+        <li>所以"<em>6600</em>"是每秒百万次传输(MT/s),内存实际时钟(MCLK)只有<strong>一半 = 3300 MHz</strong>。</li>
+        <li>一个突发 <strong>BL16</strong> = 16 次半时钟传输 = 占总线 <strong>8 个时钟</strong>(回顾第一章)。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3.1b 带宽/延迟直觉 -->
+<section>
+  <span class="kicker">第三章 · 带宽/延迟直觉</span>
+  <h2 class="u">数字到底意味着什么:MT/s ↔ GB/s ↔ ns</h2>
+  <div class="cols-3-2">
+    <div>
+      <div class="formula"><span class="c">【带宽】</span>GB/s = <span class="v">MT/s</span> × 8(字节/条) ÷ 1000
+<span class="c"># 本例一条</span>   6600 × 8 = <span class="x">52.8 GB/s</span>
+<span class="c"># 双通道(本机2条)</span> ×2 ≈ <span class="x">105.6 GB/s</span></div>
+      <div class="formula" style="margin-top:.4em;"><span class="c">【延迟】</span>真实延迟(ns) = <span class="v">CL × 2000 / (MT/s)</span>
+<span class="c"># 本例</span>   28 × 2000 / 6600 = <span class="x">8.48 ns</span>
+<span class="c"># 对比</span>  DDR5-6000 CL30 = 10 ns</div>
+    </div>
+    <div class="center-v">
+      <div class="card blue">
+        <h4>⚖️ 带宽 vs 延迟,谁更重要?</h4>
+        <ul class="tight small" style="margin-bottom:.2em;">
+          <li><strong>游戏(尤其 1% low 帧)</strong>:更吃<em>低延迟</em>。</li>
+          <li><strong>生产力 / 渲染 / 解压</strong>:更吃<em>带宽</em>。</li>
+          <li>这就是 AM5 把 <strong>6000–6600 1:1 紧时序</strong>定为甜点的逻辑 —— <em>低延迟优先</em>(呼应下页 1:1)。</li>
+        </ul>
+      </div>
+      <p class="note" style="margin-top:.4em;">💡 看一套配置好不好,<strong>带宽看 GB/s、延迟看 ns</strong> —— 别只盯 MT/s 或 CL 单个数字。</p>
+    </div>
+  </div>
+  <div class="src-line">出处:Kingston《What is CAS Latency》(ns=CL×2000/MT/s)· TechPowerUp Zen5 内存缩放 · Kingston AMD Gear Modes</div>
+</section>
+
+<!-- 3.2 三个时钟域 + 1:1 -->
+<section>
+  <span class="kicker">第三章 · 时钟域</span>
+  <h2 class="u">三个时钟域:MCLK / UCLK / FCLK 与 1:1</h2>
+  <div class="cols-3-2">
+    <div class="svgbox tall">
+      <svg viewBox="0 0 960 560" font-family="inherit">
+        <rect x="0" y="0" width="960" height="560" fill="#ffffff"/>
+        <rect x="30" y="40" width="500" height="430" rx="10" fill="#f4f6f8" stroke="#34495e" stroke-width="2"/>
+        <text x="50" y="66" font-size="16" font-weight="bold" fill="#34495e">CPU 封装 · Ryzen 9 9950X3D</text>
+        <rect x="55" y="130" width="160" height="150" rx="8" fill="#eef2f7" stroke="#5b6b7d" stroke-width="1.5"/>
+        <text x="135" y="190" text-anchor="middle" font-size="15" font-weight="bold" fill="#33414f">CCD</text>
+        <text x="135" y="214" text-anchor="middle" font-size="13" fill="#55606b">核心 (Zen 5)</text>
+        <rect x="255" y="90" width="255" height="360" rx="8" fill="#fbfcfd" stroke="#5b6b7d" stroke-width="1.5"/>
+        <text x="382" y="114" text-anchor="middle" font-size="15" font-weight="bold" fill="#33414f">IOD (IO Die)</text>
+        <rect x="275" y="130" width="215" height="78" rx="6" fill="#e7f1fd" stroke="#2f80ed" stroke-width="1.5"/>
+        <text x="382" y="158" text-anchor="middle" font-size="14" font-weight="bold" fill="#1b4f8a">内存控制器 IMC / UMC</text>
+        <text x="382" y="182" text-anchor="middle" font-size="13" fill="#1b4f8a">UCLK = 3300 MHz</text>
+        <rect x="275" y="224" width="215" height="70" rx="6" fill="#e7f1fd" stroke="#2f80ed" stroke-width="1.5"/>
+        <text x="382" y="252" text-anchor="middle" font-size="14" font-weight="bold" fill="#1b4f8a">Infinity Fabric</text>
+        <text x="382" y="274" text-anchor="middle" font-size="13" fill="#1b4f8a">FCLK = 2200 MHz</text>
+        <rect x="275" y="310" width="215" height="70" rx="6" fill="#eef2f7" stroke="#5b6b7d" stroke-width="1.5"/>
+        <text x="382" y="338" text-anchor="middle" font-size="14" font-weight="bold" fill="#33414f">DDR5 PHY</text>
+        <text x="382" y="360" text-anchor="middle" font-size="12" fill="#55606b">CA/DQ 收发 · 训练</text>
+        <line x1="215" y1="205" x2="275" y2="205" stroke="#444" stroke-width="2"/>
+        <rect x="640" y="90" width="290" height="360" rx="10" fill="#eef7ee" stroke="#3a8c3a" stroke-width="2"/>
+        <text x="785" y="114" text-anchor="middle" font-size="15" font-weight="bold" fill="#2f6e2f">DDR5 DIMM · 16GB 单 Rank</text>
+        <rect x="665" y="130" width="240" height="62" rx="6" fill="#fdeee3" stroke="#e07b39" stroke-width="1.5"/>
+        <text x="785" y="156" text-anchor="middle" font-size="14" font-weight="bold" fill="#9a4a12">PMIC 电源管理</text>
+        <text x="785" y="178" text-anchor="middle" font-size="12" fill="#9a4a12">5V → VDD / VDDQ / VPP</text>
+        <text x="785" y="230" text-anchor="middle" font-size="13" font-weight="bold" fill="#2f6e2f">DRAM 颗粒 (16Gb)</text>
+        <g fill="#eef2f7" stroke="#5b6b7d" stroke-width="1.2">
+          <rect x="668" y="242" width="56" height="40" rx="4"/><rect x="730" y="242" width="56" height="40" rx="4"/><rect x="792" y="242" width="56" height="40" rx="4"/><rect x="854" y="242" width="48" height="40" rx="4"/>
+          <rect x="668" y="288" width="56" height="40" rx="4"/><rect x="730" y="288" width="56" height="40" rx="4"/><rect x="792" y="288" width="56" height="40" rx="4"/><rect x="854" y="288" width="48" height="40" rx="4"/>
+        </g>
+        <text x="785" y="356" text-anchor="middle" font-size="11" fill="#55606b">8 Bank Group × 4 Bank = 32 Bank</text>
+        <line x1="510" y1="345" x2="640" y2="290" stroke="#2f80ed" stroke-width="2.5"/>
+        <rect x="500" y="372" width="160" height="58" rx="6" fill="#e7f1fd" stroke="#2f80ed" stroke-width="1.2"/>
+        <text x="580" y="392" text-anchor="middle" font-size="12" font-weight="bold" fill="#1b4f8a">DDR 总线 MCLK 3300</text>
+        <text x="580" y="409" text-anchor="middle" font-size="12" fill="#1b4f8a">6600 MT/s · 命令 1T</text>
+        <rect x="556" y="130" width="74" height="44" rx="6" fill="#fff6d6" stroke="#caa23a" stroke-width="1.4"/>
+        <text x="593" y="148" text-anchor="middle" font-size="12" font-weight="bold" fill="#7a5e10">UCLK:MCLK</text>
+        <text x="593" y="166" text-anchor="middle" font-size="13" font-weight="bold" fill="#7a5e10">1 : 1</text>
+        <rect x="262" y="100" width="150" height="24" rx="12" fill="#fdeee3" stroke="#e07b39" stroke-width="1.2"/>
+        <text x="337" y="117" text-anchor="middle" font-size="11.5" font-weight="bold" fill="#9a4a12">VSOC 喂 IMC + Fabric</text>
+        <rect x="665" y="410" width="240" height="30" rx="8" fill="#fde3e3" stroke="#d04545" stroke-width="1.3"/>
+        <text x="785" y="430" text-anchor="middle" font-size="12" font-weight="bold" fill="#9a1f1f">VDD/VDDQ 由条上 PMIC 生成</text>
+      </svg>
+    </div>
+    <div class="center-v">
+      <ul class="tight small">
+        <li><strong>MCLK</strong> 内存时钟 · <strong>UCLK</strong> 内存控制器(IMC) · <strong>FCLK</strong> Infinity Fabric。三者各有时钟域。</li>
+        <li><strong>UCLK:MCLK = 1:1</strong> 即 IMC 与内存同频、数据通路不分频 → <em>延迟最低</em>。</li>
+        <li>Zen5 <strong>默认 &gt;6000 自动转 1:2</strong>(UCLK 减半、延迟变差);本机<strong>手动锁 1:1 到 6600</strong>,靠强 IMC + 足够 VSOC。</li>
+        <li><strong>FCLK</strong> 与内存解耦;AMD 新指引 = <em>FCLK 留 Auto + UCLK:MCLK 1:1</em>(不再追求老的 1:1:1),常落 2000–2200。</li>
+      </ul>
+      <div class="card orange" style="margin-top:.4em;">
+        <p class="small"><strong>VSOC</strong> 喂 IMC+Fabric → 决定 UCLK/FCLK 的稳定上限(第五章细讲,有 1.30V 红线)。</p>
+      </div>
+    </div>
+  </div>
+  <div class="src-line">出处:TechPowerUp(Zen5 1:1/1:2 分界与延迟实测) · AMD 官方("FCLK Auto + 内存 1:1"原则)</div>
+</section>
+
+<!-- 3.3 ★ tCK 与 ns vs 周期 -->
+<section data-background-color="#fbfdff">
+  <span class="kicker g">第三章 · ★ 最重要的一页</span>
+  <h2 class="u">tCK 与"真实延迟看 ns,不看周期数"</h2>
+  <div class="cols-3-2">
+    <div>
+      <div class="formula"><span class="k">tCK(ns)</span> = 1000 / <span class="v">MCLK</span> = 2000 / (MT/s)
+<span class="c"># 本例</span>  tCK = 1000 / 3300 = <span class="x">0.30303 ns</span>
+
+<span class="k">真实延迟(ns)</span> = 周期数 × tCK
+<span class="c"># 本例 CL</span>  28 × 0.30303 = <span class="x">8.48 ns</span>
+周期数 = ⌈ 时间(ns) / tCK ⌉   <span class="c"># 向上取整</span></div>
+      <div class="card gold" style="margin-top:.5em;">
+        <h4>🧭 规范视角(对齐 JESD79-5)</h4>
+        <p class="small">JEDEC 给的核心下限是 <strong>tAA(CAS→数据)≈ 13.75 ns</strong> —— 是<em>时间</em>,不是周期数。<br>
+        CL 周期 = ⌈ tAA / tCK ⌉,<strong>频率越高、CL 数字越大</strong>(DDR5-6400 ≈ CL44),这很正常。</p>
+      </div>
+    </div>
+    <div class="center-v">
+      <div class="card blue">
+        <h4>💡 三条由此推出的认知</h4>
+        <ul class="tight small" style="margin-bottom:.2em;">
+          <li>ZenTimings 里的时序数字<strong>几乎都是"周期数(tCK)"</strong>(只有 tRFC(ns)/tREFI(ns) 是换算后的 ns)。</li>
+          <li>同一真实延迟,<strong>高频需要更多周期</strong> → 高频下 CL 变大是对的,别被数字吓到。</li>
+          <li>比较两套配置,先把周期数 <strong>×tCK 换成 ns 再比</strong>:"高频+稍松"常优于"低频+极紧"。</li>
+        </ul>
+      </div>
+      <div class="card red" style="margin-top:.4em;">
+        <p class="small">本机 CL 真实 <strong>8.48 ns</strong> 已<span class="warn">低于 JEDEC tAA 下限 13.75 ns</span> —— 这是激进超频,只有好颗粒(A-die)+ 高 VDD 才稳。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3.4 GDM / Cmd2T -->
+<section>
+  <span class="kicker">第三章 · 命令通道</span>
+  <h2 class="u">命令通道的裕量:GDM 与 Cmd2T</h2>
+  <p class="small" style="color:var(--muted)">这两项管的是<strong>命令/地址(CA)总线</strong>稳不稳,不是数据路径 —— 但它们约束了 CL/CWL 的取值。</p>
+  <div class="two" style="margin-top:.3em;">
+    <div class="card blue">
+      <h4><span class="dot blue"></span>GDM(Gear Down Mode)<span class="chip" style="margin-left:6px">本例 On</span></h4>
+      <ul class="tight small">
+        <li>CA 总线按<strong>偶数时钟采样</strong>换取裕量,让命令更稳。</li>
+        <li>代价:<strong>开启时 CL、CWL 必须取偶数</strong> —— 所以本机 CL=28、CWL=26 都是偶数。</li>
+        <li>关闭 GDM 可上<em>奇数 CL</em>、延迟略降,但 CA 裕量变小、更难稳。</li>
+      </ul>
+    </div>
+    <div class="card green">
+      <h4><span class="dot green"></span>Cmd2T(命令速率)<span class="chip green" style="margin-left:6px">本例 1T</span></h4>
+      <ul class="tight small">
+        <li>每条命令占 <strong>1 个还是 2 个 tCK</strong>:1T 比 2T 每命令快一拍。</li>
+        <li>规范默认 <strong>2N 模式</strong>(双周期命令后半延后 2 拍采样)给 CA 更多建立/保持时间。</li>
+        <li><strong>1 DIMM/通道</strong>常能稳 1T(本机就是);<strong>2 DIMM/通道</strong>常被迫 2T。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card" style="margin-top:.5em;">
+    <p class="small">🔑 这两项决定"命令能多快、多稳地送达",要与<strong>频率 / ProcODT / CA 驱动强度</strong>联调(第五、六章)。新人阶段:<em>GDM On + 跟随内存条/EXPO 的 Cmd2T</em> 即可。</p>
+  </div>
+</section>
+
+<!-- ===================== 第四章 分隔 ===================== -->
+<section data-background-color="#f6f8fb">
+  <div class="divider">
+    <div class="ch">第四章</div>
+    <div class="bar"></div>
+    <h1>逐组拆解时序</h1>
+    <div class="d-sub">把 ZenTimings 的时序分成<strong>主 / 刷新 / 子(Bank Group) / 控制器</strong>四组,每个都贴回第二章的"三步舞"与架构。⚠ = 已低于 JEDEC 下限(激进)。</div>
+  </div>
+</section>
+
+<!-- 4.1 主时序 -->
+<section>
+  <span class="kicker">第四章 · 主时序(优先级最高)</span>
+  <h2 class="u">主时序:延迟三巨头 tCL / tRCD / tRP <span class="tag-eg">例 DDR5-6600</span></h2>
+  <table class="tbl">
+    <thead><tr><th>参数</th><th>量什么</th><th>JEDEC 基准</th><th class="c">本例</th><th class="c">本例 ns</th><th class="c">常规 OC</th><th class="c">步进</th></tr></thead>
+    <tbody>
+      <tr><td><strong>tCL</strong>(CL)</td><td>读命令 → 首个数据</td><td>tAA 下限 13.75ns</td><td class="c">28</td><td class="c hl">8.48 ⚠</td><td class="c">28–34</td><td class="c">2*</td></tr>
+      <tr><td><strong>tRCDRD</strong></td><td>开行 ACT → 读</td><td>13.75ns</td><td class="c">38</td><td class="c hl">11.52 ⚠</td><td class="c">36–46</td><td class="c">1</td></tr>
+      <tr><td><strong>tRCDWR</strong></td><td>开行 ACT → 写(DDR5 可与读分开)</td><td>13.75ns</td><td class="c">38</td><td class="c hl">11.52 ⚠</td><td class="c">36–48</td><td class="c">1</td></tr>
+      <tr><td><strong>tRP</strong></td><td>关行 PRE → 可再开行</td><td>13.75ns</td><td class="c">38</td><td class="c hl">11.52 ⚠</td><td class="c">36–46</td><td class="c">1</td></tr>
+      <tr><td>tRAS</td><td>开行 → 最早可关行(行保持)</td><td>32.00ns</td><td class="c">56</td><td class="c hl">16.97 ⚠</td><td class="c">30–64</td><td class="c">1</td></tr>
+      <tr><td>tRC</td><td>同 Bank 两次开行最短周期</td><td>= tRAS+tRP</td><td class="c">92</td><td class="c">27.88</td><td class="c">=tRAS+tRP</td><td class="c">1</td></tr>
+    </tbody>
+  </table>
+  <div class="two" style="margin-top:.4em;">
+    <div class="card blue"><p class="small"><strong>压这三个(tCL/tRCD/tRP)收益最大</strong>:它们直接决定命中延迟与换行成本。AM5 上 <em>tRCD 常是上限墙</em>。</p></div>
+    <div class="card"><p class="small"><strong>tRAS / tRC 是"跟随项"</strong>:tRAS ≈ tRCD+tRTP 即可,tRC = tRAS+tRP 自动跟随,单独压收益很小。<br>*GDM 开 → CL 取偶数,故步进 2。</p></div>
+  </div>
+</section>
+
+<!-- 4.2 刷新时序 -->
+<section>
+  <span class="kicker g">第四章 · 刷新(收益大)</span>
+  <h2 class="u">刷新时序:tRFC 系列 + tREFI</h2>
+  <div class="cols-3-2">
+    <div>
+      <table class="tbl">
+        <thead><tr><th>参数</th><th>意义</th><th>JEDEC<br>(16Gb)</th><th class="c">本例</th><th class="c">本例 ns</th></tr></thead>
+        <tbody>
+          <tr><td><strong>tRFC</strong>(tRFC1)</td><td>全 bank 刷新(REFab)恢复</td><td>295ns</td><td class="c">429</td><td class="c hl">130.0</td></tr>
+          <tr><td>tRFC2</td><td>细粒度(FGR)恢复</td><td>160ns</td><td class="c">527</td><td class="c">159.7</td></tr>
+          <tr><td>tRFCsb</td><td>同 bank 刷新(REFsb)恢复</td><td>130ns</td><td class="c">428</td><td class="c">129.7</td></tr>
+          <tr><td><strong>tREFI</strong></td><td>平均刷新间隔(越大越少刷)</td><td>3.9µs</td><td class="c">65520</td><td class="c hl">19854</td></tr>
+        </tbody>
+      </table>
+      <div class="formula" style="margin-top:.4em;">刷新开销 ≈ <span class="k">tRFC / tREFI</span>
+<span class="c"># 本例</span>  130 / 19854 ≈ <span class="x">0.65%</span>
+<span class="c"># JEDEC默认</span> 295 / 3906 ≈ 7.5%</div>
+    </div>
+    <div class="center-v">
+      <div class="card gold">
+        <h4>📉 把"刷新打断"砍到极小</h4>
+        <p class="xs" style="margin:.2em 0;">刷新开销(占总线时间):</p>
+        <p class="xs" style="margin:.1em 0;">JEDEC 默认 ~7.5%</p>
+        <div style="background:#fde3e3;border:1px solid #f3bcbc;height:18px;width:100%;border-radius:4px;"></div>
+        <p class="xs" style="margin:.4em 0 .1em;">本例(tREFI 拉满)~0.65%</p>
+        <div style="background:#eef7ee;border:1px solid #c4e2c4;height:18px;width:8.7%;border-radius:4px;"></div>
+        <p class="small" style="margin-top:.5em;">压 <strong>tRFC</strong>、拉大 <strong>tREFI</strong> → 少刷新 → <em>带宽↑、延迟↓</em>,是收益最大的方向之一。</p>
+      </div>
+      <div class="card red" style="margin-top:.4em;">
+        <p class="xs">⚠ 代价=对温度敏感:<strong>&gt;85°C 标准要求 tREFI/2(刷新加倍)</strong>,你却拉到极长 → 高温丢数据。推迟上限<strong>规范定为 5×tREFI1</strong>(本机即拉到此上限)。夏天/烤机要回调。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4.2b 刷新模式 Normal/FGR/Mix -->
+<section>
+  <span class="kicker g">第四章 · 刷新模式(Normal / FGR / Mix)</span>
+  <h2 class="u">刷新还有"模式"之分:Normal / FGR / Same-Bank</h2>
+  <p class="small" style="color:var(--muted)">由 <strong>MR4</strong> 控制,决定刷新用哪套 tRFC/tREFI。这就是 BIOS 里 <strong>Normal / FGR / Mix</strong> 选项的来源。JESD79-5 §4.13 定义了三种刷新类型:</p>
+  <div class="three" style="margin-top:.3em;">
+    <div class="card green">
+      <h4>Normal(1x)<span class="chip green" style="margin-left:6px">本例 · 推荐</span></h4>
+      <ul class="tight xs">
+        <li><strong>REFab</strong> 全 bank 一起刷</li>
+        <li>tRFC1(本例 130ns)· tREFI1 = 3.9µs</li>
+        <li>规范可推迟到 <strong>5×tREFI1</strong></li>
+        <li>"刷得少、每次久" → <em>总开销最低</em></li>
+      </ul>
+    </div>
+    <div class="card gold">
+      <h4>FGR(2x · Fine Granularity)</h4>
+      <ul class="tight xs">
+        <li><strong>REFab</strong>,但 tRFC2(~半,本例 160ns)</li>
+        <li>tREFI2 = tREFI1/2 = 1.95µs(刷新加倍)</li>
+        <li>规范可推迟到 <strong>9×tREFI2</strong></li>
+        <li>"刷得勤、每次短" → 单次停顿小,<em>总开销略高</em></li>
+      </ul>
+    </div>
+    <div class="card blue">
+      <h4>Same-Bank / "Mix"(REFsb)</h4>
+      <ul class="tight xs">
+        <li><strong>REFsb</strong>:每个 BG 只刷<em>一个</em> bank(非全部)</li>
+        <li><strong>仅 FGR 模式可用</strong> · tRFCsb(本例 130ns)</li>
+        <li>刷新时<strong>其他 bank 仍可访问</strong> → 延迟更平滑</li>
+        <li>BIOS 把"混用 REFsb"的模式常叫 <strong>Mix</strong></li>
+      </ul>
+    </div>
+  </div>
+  <div class="card" style="margin-top:.5em;">
+    <p class="small">🔑 <strong>本机怎么选</strong>:这套是<em>带宽+低延迟向、tREFI 拉满(开销仅 0.65%)</em> → <strong>Normal(1x) 最契合</strong>(开销最低、与本例 tRFC1 130ns 一致,这也是 AMD 默认走 tRFC1 的原因)。FGR/Mix 主要利于对<em>最坏延迟/延迟一致性</em>敏感或高密度场景,日常 AM5 超频收益有限 —— <strong>新人保持 Normal</strong>。</p>
+  </div>
+  <div class="src-line">出处:JESD79-5 §4.13(三种刷新:REFab/REFsb · Normal/FGR 模式)· MR4[OP4]=1 启用 FGR · 推迟上限 Normal 5×tREFI1 / FGR 9×tREFI2(Figure 61/62)</div>
+</section>
+
+<!-- 4.2c REFab vs REFsb 示意 -->
+<section>
+  <span class="kicker g">第四章 · 刷新模式(示意)</span>
+  <h2 class="u">REFab(全 bank 停) vs REFsb(只停一个 bank)</h2>
+  <div class="svgbox">
+    <svg viewBox="0 0 940 320" font-family="inherit">
+      <rect x="0" y="0" width="940" height="320" fill="#ffffff"/>
+      <!-- legend -->
+      <rect x="372" y="12" width="16" height="14" rx="2" fill="#fff6d6" stroke="#caa23a"/><text x="394" y="24" font-size="12" fill="#7a5e10">刷新中(不可访问)</text>
+      <rect x="520" y="12" width="16" height="14" rx="2" fill="#eef7ee" stroke="#3a8c3a"/><text x="542" y="24" font-size="12" fill="#2f6e2f">可访问(照常读写)</text>
+
+      <!-- LEFT panel: REFab -->
+      <rect x="14" y="40" width="448" height="252" rx="10" fill="#fbfcfd" stroke="#5b6b7d" stroke-width="1.5"/>
+      <text x="238" y="64" text-anchor="middle" font-size="14" font-weight="bold" fill="#9a4a12">REFab · 全 bank 刷新(Normal / FGR)</text>
+      <g font-size="11" fill="#55606b" text-anchor="middle">
+        <text x="110" y="88">BG0</text><text x="200" y="88">BG1</text><text x="290" y="88">BG2</text><text x="380" y="88">BG3</text>
+      </g>
+      <g font-size="11" fill="#55606b"><text x="40" y="113">B0</text><text x="40" y="149">B1</text><text x="40" y="185">B2</text><text x="40" y="221">B3</text></g>
+      <g fill="#fff6d6" stroke="#caa23a" stroke-width="1.3">
+        <rect x="70" y="96" width="80" height="30" rx="3"/><rect x="160" y="96" width="80" height="30" rx="3"/><rect x="250" y="96" width="80" height="30" rx="3"/><rect x="340" y="96" width="80" height="30" rx="3"/>
+        <rect x="70" y="132" width="80" height="30" rx="3"/><rect x="160" y="132" width="80" height="30" rx="3"/><rect x="250" y="132" width="80" height="30" rx="3"/><rect x="340" y="132" width="80" height="30" rx="3"/>
+        <rect x="70" y="168" width="80" height="30" rx="3"/><rect x="160" y="168" width="80" height="30" rx="3"/><rect x="250" y="168" width="80" height="30" rx="3"/><rect x="340" y="168" width="80" height="30" rx="3"/>
+        <rect x="70" y="204" width="80" height="30" rx="3"/><rect x="160" y="204" width="80" height="30" rx="3"/><rect x="250" y="204" width="80" height="30" rx="3"/><rect x="340" y="204" width="80" height="30" rx="3"/>
+      </g>
+      <rect x="30" y="246" width="402" height="32" rx="5" fill="#fde3e3" stroke="#d04545" stroke-width="1.3"/>
+      <text x="231" y="266" text-anchor="middle" font-size="12" font-weight="bold" fill="#9a1f1f">整颗都在刷 → 期间读写全部等待(tRFC1/tRFC2)</text>
+
+      <!-- RIGHT panel: REFsb -->
+      <rect x="478" y="40" width="448" height="252" rx="10" fill="#fbfcfd" stroke="#5b6b7d" stroke-width="1.5"/>
+      <text x="702" y="64" text-anchor="middle" font-size="14" font-weight="bold" fill="#1b4f8a">REFsb · 同 bank 刷新(仅 FGR · "Mix")</text>
+      <g font-size="11" fill="#55606b" text-anchor="middle">
+        <text x="574" y="88">BG0</text><text x="664" y="88">BG1</text><text x="754" y="88">BG2</text><text x="844" y="88">BG3</text>
+      </g>
+      <g font-size="11" fill="#55606b"><text x="504" y="113">B0</text><text x="504" y="149">B1</text><text x="504" y="185">B2</text><text x="504" y="221">B3</text></g>
+      <!-- B0 row refreshing -->
+      <g fill="#fff6d6" stroke="#caa23a" stroke-width="1.3">
+        <rect x="534" y="96" width="80" height="30" rx="3"/><rect x="624" y="96" width="80" height="30" rx="3"/><rect x="714" y="96" width="80" height="30" rx="3"/><rect x="804" y="96" width="80" height="30" rx="3"/>
+      </g>
+      <!-- other banks accessible -->
+      <g fill="#eef7ee" stroke="#3a8c3a" stroke-width="1.3">
+        <rect x="534" y="132" width="80" height="30" rx="3"/><rect x="624" y="132" width="80" height="30" rx="3"/><rect x="714" y="132" width="80" height="30" rx="3"/><rect x="804" y="132" width="80" height="30" rx="3"/>
+        <rect x="534" y="168" width="80" height="30" rx="3"/><rect x="624" y="168" width="80" height="30" rx="3"/><rect x="714" y="168" width="80" height="30" rx="3"/><rect x="804" y="168" width="80" height="30" rx="3"/>
+        <rect x="534" y="204" width="80" height="30" rx="3"/><rect x="624" y="204" width="80" height="30" rx="3"/><rect x="714" y="204" width="80" height="30" rx="3"/><rect x="804" y="204" width="80" height="30" rx="3"/>
+      </g>
+      <text x="844" y="116" text-anchor="middle" font-size="10.5" fill="#9a4a12" font-weight="bold">↑ 各组只刷 B0</text>
+      <rect x="494" y="246" width="402" height="32" rx="5" fill="#eef7ee" stroke="#3a8c3a" stroke-width="1.3"/>
+      <text x="695" y="266" text-anchor="middle" font-size="12" font-weight="bold" fill="#2f6e2f">只刷每组 1 个 bank → 其他 bank 照常读写(tRFCsb)</text>
+    </svg>
+  </div>
+  <p class="note" style="margin-top:.2em; text-align:center;">🔑 这就是 <strong>Mix / REFsb</strong> 的价值:把"<span class="warn">整颗停顿</span>"变成"局部停顿",刷新时延迟更平滑。代价:更复杂、只在 FGR 模式可用,日常 AM5 单 Rank 收益有限。</p>
+  <div class="src-line">出处:JESD79-5 §4.13.3 Same Bank Refresh(REFsb 对每个 bank group 中的指定 bank 执行刷新,不同于 REFab 刷全部)</div>
+</section>
+
+<!-- 4.3 Bank Group _S/_L -->
+<section>
+  <span class="kicker">第四章 · 子时序(Bank Group)</span>
+  <h2 class="u">跨 BG 快(_S) / 同 BG 慢(_L):子时序与 BGS</h2>
+  <div class="cols-2-3">
+    <div>
+      <div class="svgbox">
+        <svg viewBox="0 0 380 210" font-family="inherit">
+          <rect x="0" y="0" width="380" height="210" fill="#ffffff"/>
+          <text x="10" y="20" font-size="12.5" fill="#9a1f1f" font-weight="bold">同 BG 连续访问 → _L(慢)</text>
+          <rect x="14" y="30" width="70" height="40" rx="5" fill="#fde3e3" stroke="#d04545"/><text x="49" y="55" text-anchor="middle" font-size="12" fill="#9a1f1f">BG0</text>
+          <path d="M84,50 C120,20 120,80 84,50" fill="none" stroke="#d04545" stroke-width="2" marker-end="url(#bl)"/>
+          <text x="130" y="54" font-size="11.5" fill="#9a1f1f">复用同组资源,要等更久</text>
+          <text x="10" y="105" font-size="12.5" fill="#1b4f8a" font-weight="bold">跨 BG 交错访问 → _S(快)</text>
+          <rect x="14" y="116" width="60" height="40" rx="5" fill="#e7f1fd" stroke="#2f80ed"/><text x="44" y="141" text-anchor="middle" font-size="12" fill="#1b4f8a">BG0</text>
+          <rect x="90" y="116" width="60" height="40" rx="5" fill="#e7f1fd" stroke="#2f80ed"/><text x="120" y="141" text-anchor="middle" font-size="12" fill="#1b4f8a">BG3</text>
+          <path d="M74,136 H88" stroke="#2f80ed" stroke-width="2" marker-end="url(#bs)"/>
+          <text x="160" y="140" font-size="11.5" fill="#1b4f8a">可并行交错,间隔更短</text>
+          <text x="10" y="186" font-size="11.5" fill="#2f6e2f" font-weight="bold">BGS = On:把连续访问打散到不同 BG,尽量吃 _S</text>
+          <defs>
+            <marker id="bl" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#d04545"/></marker>
+            <marker id="bs" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#2f80ed"/></marker>
+          </defs>
+        </svg>
+      </div>
+      <p class="note">tCCD_S = 8 nCK:跨 BG 背靠背突发的最小间隔 —— 正是"BL16 占 8 时钟"的由来(第一章)。ZenTimings 未单列。</p>
+    </div>
+    <div>
+      <table class="tbl">
+        <thead><tr><th>参数</th><th>意义</th><th>JEDEC 下限</th><th class="c">本例</th><th class="c">ns</th></tr></thead>
+        <tbody>
+          <tr><td>tRRD_S</td><td>跨 BG 的 ACT→ACT</td><td>8 nCK</td><td class="c">—</td><td class="c">—</td></tr>
+          <tr><td>tRRD_L</td><td>同 BG 的 ACT→ACT</td><td>max(8nCK,5ns)</td><td class="c">16</td><td class="c hl">4.85⚠</td></tr>
+          <tr><td>tFAW</td><td>四激活窗口(任意4次ACT跨度)</td><td>32/40 nCK</td><td class="c">32</td><td class="c">9.70</td></tr>
+          <tr><td>tWTR_S</td><td>写→读切换(跨 BG)</td><td>max(4nCK,2.5ns)</td><td class="c">—</td><td class="c">—</td></tr>
+          <tr><td>tWTR_L</td><td>写→读切换(同 BG)</td><td>max(16nCK,10ns)</td><td class="c">24</td><td class="c hl">7.27⚠</td></tr>
+          <tr><td>tRDRDSCL</td><td>同 BG 读→读(≈tCCD_L)</td><td>max(8nCK,5ns)</td><td class="c">8</td><td class="c">2.42</td></tr>
+          <tr><td>tWRWRSCL</td><td>同 BG 写→写(≈tCCD_L_WR)</td><td>max(32nCK,20ns)</td><td class="c">27</td><td class="c">8.18</td></tr>
+          <tr><td>tCWL</td><td>写 CAS 延迟(写命令→首数据)</td><td>= CL − 2</td><td class="c">26</td><td class="c">7.88</td></tr>
+        </tbody>
+      </table>
+      <p class="note">优先级中等:这些影响<strong>带宽/突发效率</strong>。新人可先跟 EXPO,主时序/刷新调完再回来收。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4.4 tWR / tRTP -->
+<section>
+  <span class="kicker">第四章 · 写恢复 / 读到预充电</span>
+  <h2 class="u">tWR 与 tRTP:确保"真写完 / 真读完"再关行</h2>
+  <div class="cols-3-2">
+    <div>
+      <table class="tbl">
+        <thead><tr><th>参数</th><th>量什么</th><th>JEDEC</th><th class="c">本例</th><th class="c">ns</th><th class="c">常规 OC</th></tr></thead>
+        <tbody>
+          <tr><td><strong>tWR</strong></td><td>写完(最后数据)→ 可预充电</td><td>30ns</td><td class="c">54</td><td class="c hl">16.36⚠</td><td class="c">48–96</td></tr>
+          <tr><td><strong>tRTP</strong></td><td>读 → 预充电(关行)</td><td>max(12nCK,7.5ns)</td><td class="c">14</td><td class="c hl">4.24⚠</td><td class="c">12–24</td></tr>
+        </tbody>
+      </table>
+      <div class="formula" style="margin-top:.4em;">tRAS ≥ tRCD + tRTP   <span class="c"># 行要开够久</span>
+tWTRA = tWR − tRTP    <span class="c"># 本例 54−14 = 40</span></div>
+    </div>
+    <div class="center-v">
+      <div class="card">
+        <p class="small"><strong>tWR(写恢复)</strong>:数据写进 sense amp 后,要留时间让它<em>沉淀回存储阵列电容</em>,才能安全关行;太低 → 写入丢失。</p>
+      </div>
+      <div class="card" style="margin-top:.4em;">
+        <p class="small"><strong>tRTP(读→预充电)</strong>:读命令取完数据后,到能关行的最短间隔。它与 tRCD 一起约束 <em>tRAS ≈ tRCD+tRTP</em>。</p>
+      </div>
+      <p class="note" style="margin-top:.4em;">这两项偏"安全余量",过低直接报错/丢数据;通常跟 EXPO 或按经验给,不必激进。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4.5 控制器/PHY 时序 -->
+<section>
+  <span class="kicker">第四章 · 控制器 / PHY(优先级最低)</span>
+  <h2 class="u">AMD 专有调度/PHY 时序:基本保持 Auto</h2>
+  <p class="small" style="color:var(--muted)">这些是 <strong>AMD 内存控制器调度 + PHY</strong> 的时序,<strong>JESD79-5 里没有</strong>,主板会自动推算。新人:<em>全程 Auto</em>;激进玩家才微调。</p>
+  <div class="three" style="margin-top:.3em;">
+    <div class="card blue">
+      <h4>总线翻转 / 连续</h4>
+      <table class="tbl xs"><tbody>
+        <tr><td>tRDWR 读→写翻转</td><td class="c">21</td></tr>
+        <tr><td>tWRRD 写→读翻转</td><td class="c">8</td></tr>
+        <tr><td>tRDRDSC 同rank连读</td><td class="c">1</td></tr>
+        <tr><td>tWRWRSC 同rank连写</td><td class="c">1</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <h4>跨 Rank / 跨 DIMM <span class="chip" style="font-size:.7em">单rank用不到</span></h4>
+      <table class="tbl xs"><tbody>
+        <tr><td>tRDRDSD / DD</td><td class="c">10 / 10</td></tr>
+        <tr><td>tWRWRSD / DD</td><td class="c">15 / 15</td></tr>
+        <tr><td>tCKE(掉电脉宽)</td><td class="c">0</td></tr>
+        <tr><td>tSTAG(刷新错峰)</td><td class="c">7</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <h4>Mode Register / PHY</h4>
+      <table class="tbl xs"><tbody>
+        <tr><td>tMOD / tMODPDA</td><td class="c">47 / 32</td></tr>
+        <tr><td>tMRD / tMRDPDA</td><td class="c">47 / 32</td></tr>
+        <tr><td>tPHYRDL</td><td class="c">36</td></tr>
+        <tr><td>tPHYWRD / WRL</td><td class="c">6 / 14</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="card green" style="margin-top:.5em;"><p class="small">🔑 记忆点:本机<strong>单 Rank、单 DIMM/通道</strong>,所有 <span class="inline-f">*SD</span>(跨 rank)/<span class="inline-f">*DD</span>(跨 DIMM)类时序<strong>实际都用不到</strong>。这一整组,新人放心交给 Auto。</p></div>
+</section>
+
+<!-- 4.6 公式墙 -->
+<section data-background-color="#fbfdff">
+  <span class="kicker g">第四章 · ★ 速查</span>
+  <h2 class="u">参数关系"公式墙"(超频时反复用)</h2>
+  <div class="two">
+    <div class="formula"><span class="c">【频率 ↔ 周期】</span>
+tCK = 1000/MCLK = 2000/(MT/s)   <span class="c"># 0.30303ns</span>
+真实延迟(ns) = 周期数 × tCK
+
+<span class="c">【行周期】</span>
+tRC  = tRAS + tRP
+tRAS ≥ tRCD + tRTP
+tRAS ≈ tRCD + CL (+2)   <span class="c"># 保守取法</span>
+
+<span class="c">【写延迟】</span>
+tCWL  = CL − 2
+tWTRA = tWR − tRTP</div>
+    <div class="formula"><span class="c">【激活节流】</span>
+tFAW ≥ 4 × tRRD_S
+
+<span class="c">【刷新】</span>
+刷新开销 ≈ tRFC / tREFI
+tREFI(可拉) ≤ 5 × tREFI1   <span class="c"># 规范上限 Normal5×/FGR9×</span>
+tXS(自刷新退出) = tRFC1
+
+<span class="c">【GDM 约束】</span>
+GDM = On ⇒ CL、CWL 取偶数
+
+<span class="c">【本例代入】</span>
+tRC = 56+38 = 94 → 实设 92(紧2)
+tCWL = 28−2 = 26 ✓
+tFAW = 4×8 = 32 ✓</div>
+  </div>
+  <p class="note" style="margin-top:.3em;">💡 设值时:先按公式得"合法基线",再在体质允许内逐格收紧,每步都压力测试。</p>
+</section>
+
+<!-- ===================== 第五章 分隔 ===================== -->
+<section data-background-color="#fdf6f1">
+  <div class="divider v">
+    <div class="ch">第五章</div>
+    <div class="bar"></div>
+    <h1>电压</h1>
+    <div class="d-sub">每条电压<strong>给谁供电、调它影响什么、红线在哪</strong>。内存侧三电压由 JESD79-5 定义;CPU/平台侧是 AMD 专有。</div>
+  </div>
+</section>
+
+<!-- 5.1 PMIC 供电革命 -->
+<section>
+  <span class="kicker v">第五章 · 供电架构</span>
+  <h2 class="u">DDR5 的供电革命:PMIC 搬到了内存条上</h2>
+  <div class="cols-3-2">
+    <div class="svgbox">
+      <svg viewBox="0 0 440 210" font-family="inherit">
+        <rect x="0" y="0" width="440" height="210" fill="#ffffff"/>
+        <rect x="14" y="78" width="96" height="54" rx="8" fill="#eef2f7" stroke="#5b6b7d" stroke-width="1.5"/>
+        <text x="62" y="101" text-anchor="middle" font-size="13" font-weight="bold" fill="#33414f">主板</text>
+        <text x="62" y="120" text-anchor="middle" font-size="12" fill="#55606b">只送 5V</text>
+        <line x1="110" y1="105" x2="158" y2="105" stroke="#e07b39" stroke-width="2.5" marker-end="url(#va)"/>
+        <text x="118" y="98" font-size="11" fill="#9a4a12" font-weight="bold">5V</text>
+        <rect x="158" y="70" width="120" height="70" rx="8" fill="#fdeee3" stroke="#e07b39" stroke-width="1.6"/>
+        <text x="218" y="96" text-anchor="middle" font-size="13" font-weight="bold" fill="#9a4a12">PMIC</text>
+        <text x="218" y="116" text-anchor="middle" font-size="11.5" fill="#9a4a12">(在内存条上)</text>
+        <g stroke="#e07b39" stroke-width="2" marker-end="url(#va)">
+          <line x1="278" y1="85" x2="330" y2="55"/><line x1="278" y1="105" x2="330" y2="105"/><line x1="278" y1="125" x2="330" y2="155"/>
+        </g>
+        <g font-size="12" font-weight="bold">
+          <rect x="332" y="40" width="96" height="28" rx="5" fill="#fde3e3" stroke="#d04545"/><text x="380" y="59" text-anchor="middle" fill="#9a1f1f">VDD 核心</text>
+          <rect x="332" y="91" width="96" height="28" rx="5" fill="#fde3e3" stroke="#d04545"/><text x="380" y="110" text-anchor="middle" fill="#9a1f1f">VDDQ I/O</text>
+          <rect x="332" y="142" width="96" height="28" rx="5" fill="#fff6d6" stroke="#caa23a"/><text x="380" y="161" text-anchor="middle" fill="#7a5e10">VPP 字线</text>
+        </g>
+        <text x="158" y="165" font-size="11.5" fill="#2f6e2f">→ 喂 DRAM 颗粒</text>
+        <defs><marker id="va" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#e07b39"/></marker></defs>
+      </svg>
+    </div>
+    <div class="center-v">
+      <ul class="tight small">
+        <li><strong>DDR4</strong>:内存电压由<em>主板</em>供。<strong>DDR5</strong>:主板只送 5V,由<em>条上 PMIC</em> 生成 VDD/VDDQ/VPP。</li>
+        <li>好处:供电更均衡、噪声更低、信号更干净 —— 但也意味着<strong>内存电压是 PMIC 在条上调的</strong>。</li>
+        <li>所以:<em>冲高频看 VSOC(CPU侧)、压时序看 VDD(条上)</em>,各管一段。</li>
+      </ul>
+      <div class="card orange" style="margin-top:.4em;">
+        <p class="xs">⚠ 部分零售条 <strong>PMIC 被锁</strong>(VDD 上限约 1.435V);要上更高电压需"解锁 PMIC"的主板/条子。</p>
+      </div>
+    </div>
+  </div>
+  <div class="src-line">出处:JEDEC(DDR5 PMIC,消费级 5V/服务器 12V) · Kingston 官方科普</div>
+</section>
+
+<!-- 5.2 内存侧三电压 -->
+<section>
+  <span class="kicker v">第五章 · 内存侧(JEDEC §6)</span>
+  <h2 class="u">内存侧三电压:VDD / VDDQ / VPP</h2>
+  <table class="tbl">
+    <thead><tr><th>电压</th><th>给谁供电(作用)</th><th>JEDEC 标称</th><th>JEDEC 范围</th><th>绝对最大</th><th class="c">本例</th></tr></thead>
+    <tbody>
+      <tr><td><strong>MEM VDD</strong></td><td>DRAM 核心/阵列/sense amp ★对<em>频率上限+核心时序</em>影响最大</td><td>1.1V</td><td>1.067–1.166V</td><td>1.4V</td><td class="c hl">1.56V ⚠超规</td></tr>
+      <tr><td><strong>MEM VDDQ</strong></td><td>DQ 数据线 I/O ★影响<em>数据眼图/信号完整性</em></td><td>1.1V</td><td>1.067–1.166V</td><td>1.4V</td><td class="c hl">1.56V ⚠</td></tr>
+      <tr><td><strong>MEM VPP</strong></td><td>字线泵:开行 ACT 时驱动字线的<em>升压</em>供电</td><td>1.8V</td><td>1.746–1.908V</td><td>2.1V</td><td class="c">1.80V</td></tr>
+    </tbody>
+  </table>
+  <div class="three" style="margin-top:.4em;">
+    <div class="card red"><h4>VDD = 调时序/冲频率的主力</h4><p class="xs">↑VDD 利于压紧 tCL/tRCD、冲频率,但<strong>边际递减、发热陡增</strong>。分档:1.35–1.45 日常 / 1.45–1.50 进阶 / &gt;1.50 极限。</p></div>
+    <div class="card"><h4>VDDQ 跟随 VDD</h4><p class="xs">DDR5 把 VDDQ 从 VDD 独立出来专服务数据总线。约束 <strong>VDD≈VDDQ</strong>(业界≤66mV / JEDEC≤300mV);通常设相同值。</p></div>
+    <div class="card gold"><h4>VPP 默认即可</h4><p class="xs">约束 <strong>VPP ≥ VDD/VDDQ</strong>。绝大多数保持 1.8V;极限偶尔试 1.9–2.0V,收益很小,优先级低。</p></div>
+  </div>
+  <div class="src-line">出处:JESD79-5 §6 Table 390(绝对最大,含"VDD/VDDQ 互差≤300mV") / Table 391(推荐工作条件)。"≤66mV"为业界推荐。</div>
+</section>
+
+<!-- 5.3 CPU/平台侧电压 -->
+<section>
+  <span class="kicker v">第五章 · CPU/平台侧(AMD 专有)</span>
+  <h2 class="u">CPU 侧电压:VSOC 最关键,有 1.30V 红线</h2>
+  <div class="cols-2-3">
+    <div>
+      <div class="card red">
+        <h4>★ VSOC(VDDCR_SOC)<span class="chip red" style="margin-left:6px">本例 1.30V 卡线</span></h4>
+        <p class="small">给 CPU 的 <strong>SoC 域</strong>供电,内含<strong>内存控制器 IMC + Infinity Fabric</strong> → 直接决定 <em>UCLK/FCLK 的稳定上限</em>。能否 1:1 跑高频,主要看它。</p>
+        <p class="xs" style="margin-top:.3em;"><span class="warn">红线 1.30V</span>:2023 年 7000 系(7800X3D)烧毁事件后,AMD 通过 <strong>AGESA 把 SoC 电压封顶 1.30V</strong>(安全上限,<em>不是目标值</em>)。<strong>&gt;1.30V 有烧毁风险,强烈不建议</strong>。冲不上更高频,优先降频而非加 VSOC。</p>
+      </div>
+    </div>
+    <div>
+      <table class="tbl">
+        <thead><tr><th>电压</th><th>作用</th><th class="c">本例</th></tr></thead>
+        <tbody>
+          <tr><td>VDDG CCD/IOD</td><td>Fabric 供电(从 VSOC 派生),<strong>须 &lt; VSOC</strong>;IOD 与 FCLK 关系大</td><td class="c">Auto</td></tr>
+          <tr><td>CPU VDDIO</td><td>CPU 侧 DDR PHY I/O(与条上 VDDQ 呼应)</td><td class="c">0*</td></tr>
+          <tr><td>VDD MISC</td><td>SoC 杂项 rail,AM5 默认 1.15V</td><td class="c">1.15V</td></tr>
+          <tr><td>CLDO VDDP</td><td>PHY/训练相关,CPU 片内 LDO 生成</td><td class="c">1.098V</td></tr>
+        </tbody>
+      </table>
+      <p class="note">*传感器未读到/未暴露,不代表真为 0。这几项新人<strong>全程 Auto</strong>,遇特定"频率洞"才微调。</p>
+    </div>
+  </div>
+  <div class="src-line">出处:AMD 官方声明(2023 烧毁事件 follow-up,AGESA "cap on SOC voltage at 1.3V") · Tom's Hardware / VideoCardz 转载原文</div>
+</section>
+
+<!-- 5.4 电压关系 & 安全 -->
+<section data-background-color="#fffafa">
+  <span class="kicker r">第五章 · ★ 安全速查</span>
+  <h2 class="u">电压关系与安全约束 + 风险排序</h2>
+  <div class="cols-3-2">
+    <div>
+      <div class="formula"><span class="v">VDD ≈ VDDQ</span>   <span class="c"># ≤66mV业界 / ≤300mV JEDEC</span>  本例 1.56=1.56 ✓
+<span class="v">VPP ≥ VDD/VDDQ</span>                       本例 1.8 ≥ 1.56 ✓
+<span class="v">VDDG &lt; VSOC</span>     <span class="c"># Fabric 须低于 SoC</span>
+<span class="x">VSOC ≤ 1.30V</span>    <span class="c"># AMD 硬上限(AGESA封顶)</span>  本例 1.30 卡线
+<span class="x">VDD  ≤ 1.40V</span>    <span class="c"># JEDEC 绝对最大</span>      本例 1.56 超规 ⚠
+温度 0–85°C 正常 / 85–95°C 需 tREFI/2</div>
+    </div>
+    <div class="center-v">
+      <p class="small" style="margin-bottom:.3em;"><strong>⚠ 风险点排序(从高到低):</strong></p>
+      <div class="card red" style="margin-bottom:.35em;"><p class="xs" style="margin:0;"><strong>① VSOC —— 会烧毁 CPU</strong><br>硬上限 1.30V,绝不超。这是最致命的红线。</p></div>
+      <div class="card orange" style="margin-bottom:.35em;"><p class="xs" style="margin:0;"><strong>② VDD —— 老化(degradation)</strong><br>本例 1.56V 已超 JEDEC 1.4V,长期通电有老化风险,需强散热。</p></div>
+      <div class="card gold"><p class="xs" style="margin:0;"><strong>③ 温度 —— 丢数据</strong><br>高温 + tREFI 拉满会丢数据;务必监控 DIMM 温度。</p></div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:.3em;">加压务必<strong>配散热</strong>并用 TM5 / y-cruncher <strong>长时间</strong>验证稳定与温度。</p>
+</section>
+
+<!-- 5.5 ODT/RTT 阻抗 -->
+<section>
+  <span class="kicker v">第五章 · 附篇(阻抗,非电压)</span>
+  <h2 class="u">驱动与终结:ODT / RTT / DqDs(是 Ω 不是 V)</h2>
+  <p class="small" style="color:var(--muted)">这些是<strong>阻抗(Ω)</strong>,但同属"信号完整性参数",高频下与电压联调。基准 <strong>RZQ = 240Ω</strong>,RZQ/n 即 240/n。</p>
+  <div class="cols-3-2">
+    <div>
+      <table class="tbl">
+        <thead><tr><th>参数</th><th class="c">本例</th><th>作用</th></tr></thead>
+        <tbody>
+          <tr><td><strong>ProcODT</strong>(Pu/Pd)</td><td class="c">40Ω / Hi-Z</td><td>CPU 侧片上终结,抑制反射,<em>高频信号完整性关键</em></td></tr>
+          <tr><td>ProcCaDs</td><td class="c">30Ω</td><td>CPU 侧 CA(命令/地址)总线驱动强度</td></tr>
+          <tr><td>ProcDqDs</td><td class="c">34.3Ω</td><td>CPU 侧 DQ(数据)驱动强度</td></tr>
+          <tr><td>DramDqDs</td><td class="c">34Ω</td><td>DRAM 侧 DQ 驱动强度</td></tr>
+          <tr><td>RttNomWr/Rd</td><td class="c">Off / Off</td><td>标称写/读终结(DDR5 多用 Park 取代)</td></tr>
+          <tr><td><strong>RttPark</strong></td><td class="c">RZQ/5 (48Ω)</td><td>总线空闲终结,<em>DDR5 主力终结项</em></td></tr>
+          <tr><td>RttWr / RttParkDqs</td><td class="c">RZQ/6 (40Ω)</td><td>写终结 / DQS 选通的 park 终结</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="center-v">
+      <div class="card blue">
+        <h4>🔧 新人怎么对待</h4>
+        <p class="small">一般由<strong>主板 Auto 推算</strong>即可。只有手动超到很高频率(<strong>&gt;6400</strong>)或<strong>多 Rank</strong> 时,才需要逐项调以优化<em>眼图</em>。</p>
+        <p class="xs" style="margin-top:.3em;">本机 6600 单 Rank:基本跟 Auto/EXPO,不必碰。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 第六章 分隔 ===================== -->
+<section data-background-color="#f6f8fb">
+  <div class="divider r">
+    <div class="ch">第六章</div>
+    <div class="bar"></div>
+    <h1>为什么这套能跑 / 风险在哪</h1>
+    <div class="d-sub">三个 DDR5 机制(片上 ECC、刷新×温度、GDM/2N 与内部 Vref)既解释了"低于 JEDEC 下限为何还能跑",也指出了风险所在。</div>
+  </div>
+</section>
+
+<!-- 6.1 片上 ECC -->
+<section>
+  <span class="kicker r">第六章 · 机制①</span>
+  <h2 class="u">片上 ECC:激进时序"假稳定"的根源</h2>
+  <div class="flow" style="margin:.3em 0 .5em; justify-content:center;">
+    <span class="step" style="background:var(--orange-bg);border-color:#f3cdaf;color:var(--orange-d)">时序压到 JEDEC 下限以下</span>
+    <span class="arr">→</span>
+    <span class="step" style="background:var(--red-bg);border-color:#f3bcbc;color:var(--red-d)">颗粒边缘产生零星单比特错</span>
+    <span class="arr">→</span>
+    <span class="step" style="background:var(--blue-bg);border-color:#bcd9fb;color:var(--blue-d)">片上 ECC 悄悄纠掉</span>
+    <span class="arr">→</span>
+    <span class="step" style="background:var(--gold-bg);border-color:#ecd99a;color:var(--gold-d)">memtest"通过"</span>
+    <span class="arr">≠</span>
+    <span class="step" style="background:#fde3e3;border-color:#f3bcbc;color:#9a1f1f;font-weight:800">其实已出错</span>
+  </div>
+  <div class="two">
+    <div class="card">
+      <h4>📖 机制(JESD79-5 §4.35)</h4>
+      <ul class="tight small">
+        <li>DDR5 <strong>强制每颗 DRAM 内置单比特纠错(SEC)</strong>:用 128 数据位算 8 校验位。</li>
+        <li><strong>读时自动纠正单比特错</strong>再返回控制器,且<em>不回写阵列</em>。</li>
+        <li>这与"模组级 ECC"是两码事 —— <strong>普通无 ECC 条也有</strong>。</li>
+      </ul>
+    </div>
+    <div class="card red">
+      <h4>✅ 正确验证(别被"没报错"骗)</h4>
+      <ul class="tight small">
+        <li><strong>ECS(Error Check &amp; Scrub)</strong> 模式带<em>错误计数器</em>(EC/EpRC,MR14 启用、MR16–22 读回),能看出"看似稳定"下的真实纠错率。</li>
+        <li>跑<strong>带数据校验</strong>的负载长时间压:<span class="chip red">y-cruncher VT3</span> <span class="chip red">Karhu</span> <span class="chip red">OCCT</span>。</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note" style="margin-top:.3em;">🔑 这是 DDR5 超频最大的认知陷阱:<strong>"通过 memtest" 不等于"没出错"</strong>。</p>
+</section>
+
+<!-- 6.2 刷新 × 温度 -->
+<section>
+  <span class="kicker g">第六章 · 机制②</span>
+  <h2 class="u">刷新 × 温度:tREFI 拉满的代价</h2>
+  <div class="cols-3-2">
+    <div>
+      <div class="svgbox">
+        <svg viewBox="0 0 440 150" font-family="inherit">
+          <rect x="0" y="0" width="440" height="150" fill="#ffffff"/>
+          <defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#eef7ee"/><stop offset="0.7" stop-color="#fff6d6"/><stop offset="1" stop-color="#fde3e3"/></linearGradient></defs>
+          <rect x="20" y="40" width="400" height="34" rx="6" fill="url(#tg)" stroke="#cdd6df"/>
+          <line x1="300" y1="34" x2="300" y2="80" stroke="#9a4a12" stroke-width="2"/>
+          <line x1="380" y1="34" x2="380" y2="80" stroke="#9a1f1f" stroke-width="2"/>
+          <text x="160" y="62" text-anchor="middle" font-size="13" fill="#2f6e2f" font-weight="bold">0–85°C 正常 ×1</text>
+          <text x="340" y="58" text-anchor="middle" font-size="11.5" fill="#9a4a12" font-weight="bold">85–95°C</text>
+          <text x="340" y="71" text-anchor="middle" font-size="10.5" fill="#9a4a12">应 tREFI/2</text>
+          <text x="300" y="98" text-anchor="middle" font-size="11" fill="#9a4a12">85°C</text>
+          <text x="380" y="98" text-anchor="middle" font-size="11" fill="#9a1f1f">95°C</text>
+          <text x="20" y="128" font-size="12" fill="#9a1f1f" font-weight="bold">你的设置:tREFI 拉到极长(与"加倍"反向)</text>
+          <text x="20" y="144" font-size="11" fill="#55606b">→ 高温下电荷保不住,丢数据</text>
+        </svg>
+      </div>
+    </div>
+    <div class="center-v">
+      <ul class="tight small">
+        <li>DRAM 内置温度传感器,<strong>MR4 按温度自动决定刷新率</strong>:&lt;85°C ×1;<strong>85–95°C → tREFI/2(刷新加倍)</strong>。</li>
+        <li>你把 tREFI 拉满到 ~5×(19.85µs),刷新开销 7.5%→0.65%,<em>带宽收益大</em> —— 但前提是<strong>温度低</strong>。</li>
+        <li>一旦 VDD 1.56V + 高负载升到 85°C 以上,标准本应<em>加倍</em>刷新,你却拉到极长 → <span class="warn">电荷保不住、丢数据/报错</span>。</li>
+      </ul>
+      <div class="card gold" style="margin-top:.3em;"><p class="xs">实践:夏天/长时间烤机要<strong>回调 tREFI</strong>;用 <strong>HWiNFO</strong> 监控 DIMM 温度。</p></div>
+    </div>
+  </div>
+  <div class="src-line">出处:JESD79-5 §4.13 刷新 / §4.14 温度传感器(85–95°C 需 2× refresh) / MR4 §3.5.6</div>
+</section>
+
+<!-- 6.3 GDM/2N + Vref -->
+<section>
+  <span class="kicker">第六章 · 机制③</span>
+  <h2 class="u">GDM / 2N 命令裕量 与 内部 Vref 训练</h2>
+  <div class="three">
+    <div class="card blue">
+      <h4>GDM(Gear Down)</h4>
+      <p class="xs">CA 总线按偶数时钟采样换裕量 → <strong>CL/CWL 必须偶数</strong>(本机 28/26)。关掉可上奇数 CL、延迟略降但更难稳。</p>
+    </div>
+    <div class="card">
+      <h4>2N 模式(规范默认开)</h4>
+      <p class="xs">双周期命令的后半<strong>延后 2 拍采样</strong>,给 CA 总线更多建立/保持时间。<strong>Cmd2T=1T</strong> 即关掉这层裕量(命令更快),单 DIMM/通道常能稳。</p>
+    </div>
+    <div class="card green">
+      <h4>内部 Vref 训练</h4>
+      <p class="xs">DDR5 把参考电压判定(VrefCA/CS/DQ)<strong>搬进 DRAM 内部</strong>,颗粒自行训练。相比 DDR4,手动调 Vref 必要性大降 —— 所以 ZenTimings 看不到一堆 Vref 项。</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:.6em;">
+    <p class="small">🔑 这三项(连同片上 ECC)都是 DDR5 <strong>"为可靠性/易超频而生"的设计</strong>。它们既让这套激进配置<em>能跑</em>,也提醒你:稳定要靠<strong>带校验的长压 + 控温</strong>来证明,而不是"跑个 memtest 没红"。</p>
+  </div>
+  <div class="src-line">出处:JESD79-5 §4.33(2N 模式默认开) / §4.26–4.28(VrefCA/CS/DQ 内部训练)</div>
+</section>
+
+<!-- ===================== 第七章 分隔 ===================== -->
+<section data-background-color="#f6f8fb">
+  <div class="divider">
+    <div class="ch">第七章</div>
+    <div class="bar"></div>
+    <h1>超频实践方法论</h1>
+    <div class="d-sub">把前六章串成可执行的流程:<strong>先频率后时序、按优先级压、带校验长压验证、有序回退</strong>。</div>
+  </div>
+</section>
+
+<!-- 7.0b 开机内存训练 -->
+<section>
+  <span class="kicker">第七章 · 开机训练</span>
+  <h2 class="u">改完设置开机黑屏/重启?——内存训练,别慌</h2>
+  <div class="cols-3-2">
+    <div>
+      <p class="small">改完内存设置后,开机会先做一轮 <strong>内存训练</strong>:CPU 的 IMC + 主板固件校准 PHY/时序/<em>Vref</em>(DDR5 还把 Vref 训练搬进颗粒)。</p>
+      <div class="card gold" style="margin-top:.4em;">
+        <h4>📖 Crucial 官方原话</h4>
+        <p class="small">"首次开机可能<strong>黑屏、或卡在开机 logo,最长可达 15 分钟</strong>;训练成功后,<strong>后续开机就会恢复正常速度</strong>。"</p>
+      </div>
+      <p class="note" style="margin-top:.4em;">→ <strong>别断电、别狂按电源</strong>,耐心等;期间多次自动重启也属正常。</p>
+    </div>
+    <div class="center-v">
+      <div class="card blue">
+        <h4>⚡ 想让开机变快</h4>
+        <ul class="tight small" style="margin-bottom:.2em;">
+          <li><strong>AMD Memory Context Restore(MCR)</strong>:存上次训练结果、下次<em>跳过重训</em> → 开机快(但完全断电的冷启动通常仍会重训)。</li>
+          <li>ASUS 类似:<strong>Memory Fast Boot</strong>。</li>
+        </ul>
+      </div>
+      <div class="card red" style="margin-top:.4em;">
+        <p class="xs">⚠ 过激超频下 MCR 偶有稳定取舍;<strong>大改动时建议先关 MCR、训稳了再开</strong>,避免"复用了一个其实不稳的 profile"。</p>
+      </div>
+    </div>
+  </div>
+  <div class="src-line">出处:Crucial 内存训练 FAQ(黑屏/15分钟/属正常,原话)· AMD MCR(XDA 实测)· ASUS Memory Fast Boot — MCR 冷启动细节为社区共识</div>
+</section>
+
+<!-- 7.1 总流程 -->
+<section>
+  <span class="kicker">第七章 · 流程</span>
+  <h2 class="u">总流程:先频率,后时序</h2>
+  <div class="flow" style="margin:.3em 0 .5em;">
+    <span class="step">① 定频率<br><span class="xs" style="font-weight:400">UCLK 1:1 最高 MCLK · FCLK Auto</span></span>
+    <span class="arr">→</span>
+    <span class="step">② 压主时序<br><span class="xs" style="font-weight:400">tCL/tRCD/tRP</span></span>
+    <span class="arr">→</span>
+    <span class="step">③ 收刷新<br><span class="xs" style="font-weight:400">tRFC↓ / tREFI↑</span></span>
+    <span class="arr">→</span>
+    <span class="step">④ 收子时序<br><span class="xs" style="font-weight:400">tRAS/tFAW/tRRD…</span></span>
+    <span class="arr">→</span>
+    <span class="step">⑤ 控制器<br><span class="xs" style="font-weight:400">Auto</span></span>
+  </div>
+  <div class="two">
+    <div class="card blue">
+      <h4>🎯 频率怎么定</h4>
+      <p class="small">先找 <strong>UCLK:MCLK 1:1</strong> 能稳的最高 MCLK。AMD 甜点:Zen4 = <strong>DDR5-6000 1:1</strong>(官方);Zen5 ≈ <strong>6400 1:1</strong>(媒体引述)。</p>
+      <p class="xs" style="margin-top:.3em;">本机 6600 1:1 已<em>越过默认 1:1 分界(6000)</em>,靠强 IMC 体质 —— 属进阶目标,不是新人起点。</p>
+    </div>
+    <div class="card gold">
+      <h4>📏 贯穿全程的两句话</h4>
+      <p class="small">① <strong>真实延迟看 ns,不看周期数</strong>(周期 ×tCK 再比)。</p>
+      <p class="small">② <strong>"高频 + 稍松"常优于"低频 + 极紧"</strong>。</p>
+      <p class="xs" style="margin-top:.3em;">每改一步,都要单独压测确认稳定再继续。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7.2 优先级金字塔 -->
+<section>
+  <span class="kicker">第七章 · 优先级</span>
+  <h2 class="u">优先级金字塔:把精力花在收益最大处</h2>
+  <div style="text-align:center; margin-top:.6em;">
+    <div style="width:52%; margin:0 auto 10px; background:var(--blue-bg); border:2px solid var(--blue); color:var(--blue-d); border-radius:10px; padding:14px; font-weight:700;">
+      收益最大 ★:&nbsp; tCL · tRCD · tRP · tRFC · tREFI
+      <div class="xs" style="font-weight:400; margin-top:3px;">直接决定延迟与带宽 —— 优先、重点压</div>
+    </div>
+    <div style="width:74%; margin:0 auto 10px; background:var(--gold-bg); border:2px solid var(--gold); color:var(--gold-d); border-radius:10px; padding:14px; font-weight:700;">
+      次之:&nbsp; tRAS · tRC · tFAW · tRRD · tWTR · tWR · tRTP
+      <div class="xs" style="font-weight:400; margin-top:3px;">影响带宽/突发效率;按公式跟随,主时序稳了再收</div>
+    </div>
+    <div style="width:96%; margin:0 auto; background:#eef2f7; border:2px solid #9fb0c0; color:var(--ink); border-radius:10px; padding:14px; font-weight:700;">
+      基本 Auto:&nbsp; 控制器/PHY 时序 · ODT/RTT 阻抗 · 跨 Rank/DIMM 时序
+      <div class="xs" style="font-weight:400; margin-top:3px;">主板自动推算;新人全程不碰,激进玩家高频才微调</div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:.6em; text-align:center;">💡 新人路线:EXPO 一键 → 只动顶层 5 个 → 稳了再碰中层 → 底层永远 Auto。</p>
+</section>
+
+<!-- 7.3 加压与散热 -->
+<section>
+  <span class="kicker v">第七章 · 加压与散热</span>
+  <h2 class="u">加压:分档给、守红线、配散热</h2>
+  <div class="two">
+    <div>
+      <div class="card orange">
+        <h4>MEM VDD 分档(压时序/冲频率主力)</h4>
+        <table class="tbl xs"><tbody>
+          <tr><td>1.35–1.45V</td><td>主流日常</td></tr>
+          <tr><td>1.45–1.50V</td><td>进阶(需主动散热/风道)</td></tr>
+          <tr><td>&gt;1.50V</td><td class="hl">极限竞速(短时/强散热)· 本机 1.56V</td></tr>
+        </tbody></table>
+        <p class="xs" style="margin-top:.3em;">VDDQ 跟随 VDD(差≤66mV);VPP 默认 1.8V。</p>
+      </div>
+    </div>
+    <div>
+      <div class="card red">
+        <h4>⛔ VSOC 死守 1.30V</h4>
+        <p class="small">冲不上更高 UCLK 时,<strong>优先降频,而不是加 VSOC</strong>。&gt;1.30V 有烧毁风险(AGESA 已封顶)。</p>
+      </div>
+      <div class="card green" style="margin-top:.4em;">
+        <h4>❄️ 散热是高压的前提</h4>
+        <p class="small">内存马甲 + 风道/直吹;监控 <strong>DIMM 温度,长压时 &lt;85°C</strong>(否则与拉满的 tREFI 冲突会丢数据)。</p>
+      </div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:.3em;">原则:能用<strong>降时序激进度</strong>换稳定,就别一味加电压;电压是"最后手段",且每加必长压验证。</p>
+</section>
+
+<!-- 7.4 验证与回退 -->
+<section>
+  <span class="kicker r">第七章 · 验证与回退</span>
+  <h2 class="u">验证与回退:稳定是"证明"出来的</h2>
+  <div class="two">
+    <div class="card red">
+      <h4>✅ 怎么验证(别只看 memtest 没红)</h4>
+      <ul class="tight small">
+        <li><strong>带数据校验</strong>的负载,<strong>长时间</strong>(数小时)压:</li>
+        <li><span class="chip red">TM5(anta777 Extreme/Absolut)</span> <span class="chip red">Karhu</span> <span class="chip red">y-cruncher VT3</span> <span class="chip red">OCCT</span></li>
+        <li>全程<strong>监控 DIMM 温度</strong>(HWiNFO);回顾第六章:片上 ECC 会制造"假稳定"。</li>
+      </ul>
+    </div>
+    <div class="card blue">
+      <h4>↩️ 不稳时的回退顺序</h4>
+      <div class="flow" style="margin:.3em 0;">
+        <span class="step" style="font-size:.82em">加 tRFC</span><span class="arr">→</span>
+        <span class="step" style="font-size:.82em">加 tCL/tRCD</span><span class="arr">→</span>
+        <span class="step" style="font-size:.82em">降 tREFI</span><span class="arr">→</span>
+        <span class="step" style="font-size:.82em">微调 VDD/VSOC</span>
+      </div>
+      <p class="xs">一次只改一项,改完再压测;定位到"哪一格过紧"再针对性放。</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:.5em;"><p class="small">🔑 心法:<strong>一次一变量 + 每步长压 + 全程控温</strong>。"能开机进系统"≠"稳定";"跑过一遍 memtest"≠"没出错"。</p></div>
+</section>
+
+<!-- ===================== 全景速查 ===================== -->
+<section data-background-color="#fbfdff">
+  <span class="kicker">全景速查</span>
+  <h2 class="u">把全程串成一条"知识链"</h2>
+  <div class="flow" style="margin:.4em 0 .6em; justify-content:center;">
+    <span class="step" style="background:var(--gold-bg);border-color:#ecd99a;color:var(--gold-d)">电容会漏电·信号弱</span><span class="arr">→</span>
+    <span class="step" style="background:var(--blue-bg);border-color:#bcd9fb;color:var(--blue-d)">开行→读写→关行</span><span class="arr">→</span>
+    <span class="step" style="background:var(--blue-bg);border-color:#bcd9fb;color:var(--blue-d)">主/刷新/子时序</span><span class="arr">→</span>
+    <span class="step" style="background:var(--orange-bg);border-color:#f3cdaf;color:var(--orange-d)">VDD/VSOC 供电</span><span class="arr">→</span>
+    <span class="step" style="background:var(--red-bg);border-color:#f3bcbc;color:var(--red-d)">ECC/温度 风险</span><span class="arr">→</span>
+    <span class="step" style="background:var(--green-bg);border-color:#c4e2c4;color:var(--green-d)">流程·优先级·验证</span>
+  </div>
+  <div class="three">
+    <div class="card blue">
+      <h4>📌 三句话记住原理</h4>
+      <ul class="tight xs">
+        <li>时序 = 三步舞"等多久"的周期数。</li>
+        <li>真实延迟 = 周期数 × tCK,<strong>看 ns</strong>。</li>
+        <li>VDD 压时序、VSOC 冲频率,各管一段。</li>
+      </ul>
+    </div>
+    <div class="card red">
+      <h4>⛔ 三条红线</h4>
+      <ul class="tight xs">
+        <li><strong>VSOC ≤ 1.30V</strong>(烧毁)</li>
+        <li><strong>VDD &gt; 1.40V</strong> 即超 JEDEC(老化)</li>
+        <li><strong>DIMM &lt; 85°C</strong>(配拉满 tREFI 防丢数据)</li>
+      </ul>
+    </div>
+    <div class="card green">
+      <h4>🛠️ 本机一句话</h4>
+      <p class="xs">DDR5-6600 1:1、CL28、tRFC 130ns、tREFI 拉满、VDD 1.56V —— 一套<strong>多项低于 JEDEC 下限</strong>的激进配置,靠 <em>A-die + 强 IMC + 高压 + 散热</em> 撑住,必须长压验证。</p>
+    </div>
+  </div>
+  <p class="note" style="margin-top:.4em; text-align:center;">🎓 看懂了这条链,ZenTimings 那一屏数字,就从"天书"变成了"可解释、可调、有红线"的工程参数。</p>
+</section>
+
+<!-- ===================== 术语速查表 ===================== -->
+<section>
+  <span class="kicker">速查 · 术语表(1/2)</span>
+  <h2 class="u">术语速查表(1/2):频率 · 结构 · 命令</h2>
+  <div class="three" style="gap:18px;">
+    <div class="card blue">
+      <h4>频率 / 时钟</h4>
+      <p class="xs" style="line-height:1.4; margin:0;">
+        <b>MT/s</b> 每秒百万次传输 = 2×MCLK<br>
+        <b>MCLK</b> 内存时钟(本例 3300)<br>
+        <b>UCLK</b> 内存控制器(IMC)时钟;1:1 延迟低<br>
+        <b>FCLK</b> Infinity Fabric 时钟<br>
+        <b>tCK</b> 一个时钟周期 = 1000/MCLK(ns)<br>
+        <b>IMC</b> 集成内存控制器(在 CPU 的 IOD)
+      </p>
+    </div>
+    <div class="card green">
+      <h4>结构</h4>
+      <p class="xs" style="line-height:1.4; margin:0;">
+        <b>Cell(1T1C)</b> 1 晶体管+1 电容 = 1bit<br>
+        <b>Bank</b> 行×列阵列,可独立开/关行<br>
+        <b>Bank Group(BG)</b> 跨 BG 快(_S)/同 BG 慢(_L)<br>
+        <b>Rank</b> 同时点亮的一组 die<br>
+        <b>DIMM</b> 内存条 · <b>子通道</b> 2×32-bit(平台)<br>
+        <b>Sense Amp</b> 行缓冲,暂存"打开的行"<br>
+        <b>BL16</b> 一个突发占总线 8 时钟
+      </p>
+    </div>
+    <div class="card gold">
+      <h4>命令与刷新</h4>
+      <p class="xs" style="line-height:1.4; margin:0;">
+        <b>ACTIVATE(ACT)</b> 开行<br>
+        <b>READ / WRITE</b> 列访问(收发数据)<br>
+        <b>PRECHARGE(PRE)</b> 关行<br>
+        <b>REF / REFab</b> 刷新 / 全 bank 刷新<br>
+        <b>REFsb</b> 同 bank 刷新(仅 FGR)<br>
+        <b>Normal / FGR</b> 1x / 2x 刷新模式
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- 术语速查表 2/2 -->
+<section>
+  <span class="kicker">速查 · 术语表(2/2)</span>
+  <h2 class="u">术语速查表(2/2):时序 · 电压 · 生态/工具</h2>
+  <div class="three" style="gap:18px;">
+    <div class="card">
+      <h4>时序(周期数 × tCK = ns)</h4>
+      <p class="xs" style="line-height:1.4; margin:0;">
+        <b>CL(tCL)</b> 读→首数据 · <b>tRCD</b> 开行→可读写<br>
+        <b>tRP</b> 关行→可再开 · <b>tRAS/tRC</b> 行保持/行周期<br>
+        <b>tRFC/tREFI</b> 刷新恢复/刷新间隔<br>
+        <b>tWR/tRTP</b> 写恢复/读到预充电<br>
+        <b>tFAW/tRRD</b> 激活节流 · <b>CWL</b> 写延迟(=CL−2)<br>
+        <b>GDM</b> 齿轮降速(开→CL 偶) · <b>1T/2T</b> 命令速率
+      </p>
+    </div>
+    <div class="card orange">
+      <h4>电压 / 阻抗</h4>
+      <p class="xs" style="line-height:1.4; margin:0;">
+        <b>VDD</b> DRAM 核心(压时序/冲频主力)<br>
+        <b>VDDQ</b> 数据 I/O(眼图) · <b>VPP</b> 字线泵(开行升压)<br>
+        <b>VSOC</b> SoC(IMC+Fabric);<b>≤1.30V 红线</b><br>
+        <b>PMIC</b> 条上电源管理(5V→各路)<br>
+        <b>ODT/RTT</b> 终结阻抗(Ω) · <b>RZQ</b> 240Ω 基准
+      </p>
+    </div>
+    <div class="card red">
+      <h4>生态 / 工具</h4>
+      <p class="xs" style="line-height:1.4; margin:0;">
+        <b>EXPO</b> AMD 一键超频 profile(写在 SPD)<br>
+        <b>XMP</b> Intel 对应方案<br>
+        <b>SPD</b> 内存条上的参数芯片<br>
+        <b>片上 ECC</b> 颗粒内单比特纠错(易"假稳定")<br>
+        <b>ZenTimings</b> 读当前内存设置<br>
+        <b>Thaiphoon Burner</b> 读 SPD / 判颗粒 die
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 出处 ===================== -->
+<section>
+  <span class="kicker">出处 / 信源</span>
+  <h2 class="u">资料出处(规范 + 官方 + 权威实测)</h2>
+  <div class="three" style="font-size:.92em;">
+    <div class="card">
+      <h4>📘 规范(底本)</h4>
+      <p class="xs"><strong>JEDEC JESD79-5</strong>(DDR5 SDRAM)<br>
+      §2.7/3.2 架构 · §4.2 突发 · §4.3/4.6/4.7 访问 · §4.13/4.14 刷新 · §4.33 2N · §4.35/4.36 片上 ECC · §4.26–4.28 Vref · §6 电压(Table 390/391) · §10 Speed Bins · §13.3 时序总表</p>
+      <p class="xs" style="color:var(--faint)">本工程:docs/01-时序参数.md · docs/00-规范导航.md</p>
+    </div>
+    <div class="card orange">
+      <h4>🏛️ 厂商官方</h4>
+      <p class="xs"><strong>AMD</strong>:EXPO 技术页;2023 烧毁事件 follow-up 声明("AGESA cap on SOC voltage at 1.3V")。<br>
+      <strong>ASUS ROG</strong>:Crosshair X870E APEX 产品/规格页("2-DIMM 减少 IMC 干扰"、up to 8200+ MT/s OC、AEMP/DIMM Fit)。<br>
+      <strong>Intel</strong>:XMP(Extreme Memory Profile)页。<br>
+      <strong>JEDEC / Kingston / Crucial / Micron</strong>:DDR5 双子通道 / 片上 ECC / PMIC / 内存训练 科普。<br>
+      <strong>SK hynix</strong>:全球首发 DDR5 / 24Gb(官方)。</p>
+    </div>
+    <div class="card blue">
+      <h4>🔬 权威实测 / 工具</h4>
+      <p class="xs"><strong>TechPowerUp</strong>:Zen5 1:1/1:2 分界与延迟。<strong>KitGuru</strong>:Lexar ARES 6400 = SK hynix A-die。<strong>Tom's/VideoCardz</strong>:AMD 声明转载。<strong>Guru3D</strong>:Zen5 6400 甜点。<strong>overclock.net</strong>:颗粒 die / 内存训练(社区)。</p>
+      <p class="xs" style="margin-top:.3em;">工具:ZenTimings · Thaiphoon Burner · TM5 / Karhu / y-cruncher / OCCT · HWiNFO</p>
+    </div>
+  </div>
+  <p class="note" style="margin-top:.4em;">⚠ 严谨度注记:"6000 1:1 + FCLK Auto"为 AMD <strong>官方</strong>口径;"Zen5 6400 甜点"为<strong>媒体引述</strong>;颗粒 die、APEX 部分卖点建议本机用 Thaiphoon/规格页<strong>实锤</strong>。</p>
+</section>
+
+<!-- ===================== 收束 ===================== -->
+<section data-background-color="#1b2a3a">
+  <div class="center-v" style="text-align:center; color:#eaf1f8;">
+    <h1 style="color:#fff; font-size:2.4em; margin-bottom:.2em;">看懂原理,再去超频</h1>
+    <p style="color:#bcd0e4; font-size:1.05em; max-width:78%; margin:0 auto 1em;">
+      内存的每个时序、每条电压,都长在"<strong style="color:#9ec7ff">电容→三步舞→时钟→供电</strong>"这条链上。<br>
+      理解它,你调的就不再是"玄学数字",而是<strong style="color:#9ee2a8">有依据、有红线、可验证</strong>的工程参数。
+    </p>
+    <div class="pills" style="justify-content:center;">
+      <span class="chip solid">真实延迟看 ns</span>
+      <span class="chip" style="background:#24405c;color:#cfe2f5;border-color:#3a5a7d">VSOC≤1.30V</span>
+      <span class="chip" style="background:#24405c;color:#cfe2f5;border-color:#3a5a7d">带校验长压 + 控温</span>
+    </div>
+    <p style="color:#7f93a8; font-size:.78em; margin-top:1.4em;">
+      延伸阅读(工程后续):《02-Mode Registers 详解》· 《04-Speed Bins 各档基准表》&nbsp;|&nbsp; 谢谢观看 · Q&amp;A
+    </p>
+  </div>
+</section>
+
+</div><!-- /slides -->
+</div><!-- /reveal -->
+<script src="lib/reveal.js"></script>
+<script>
+  Reveal.initialize({
+    width:1280, height:720, margin:0.045, minScale:0.2, maxScale:2.0,
+    center:false, hash:true, slideNumber:'c/t', controls:true, progress:true,
+    transition:'slide', backgroundTransition:'fade', navigationMode:'default',
+    display:'block'
+  });
+</script>
+</body>
+</html>
